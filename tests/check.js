@@ -16,6 +16,8 @@ const qcm = fs.readFileSync(path.join(root, "data", "qcm.js"), "utf8");
 const simulateur = fs.readFileSync(path.join(root, "simulateur.js"), "utf8");
 // bac blanc : données + moteur de correction automatique
 const bacblanc = fs.readFileSync(path.join(root, "data", "bacblanc.js"), "utf8");
+// répertoire de ressources NSI (document de l'enseignant)
+const ressources = fs.readFileSync(path.join(root, "data", "ressources.js"), "utf8");
 const corrige = fs.readFileSync(path.join(root, "corrige.js"), "utf8");
 // espace élèves : sujets importés, épreuve surveillée, correction, dossier téléchargeable
 const evaluateur = fs.readFileSync(path.join(root, "evaluateur.js"), "utf8");
@@ -56,7 +58,7 @@ const ctx = {
 ctx.window = ctx;
 ctx.mkEl = mkEl;
 vm.createContext(ctx);
-vm.runInContext([annales, cours, devoirs, qcm, simulateur, bacblanc, corrige, evaluateur].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
+vm.runInContext([annales, cours, devoirs, qcm, simulateur, bacblanc, ressources, corrige, evaluateur].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
 
 const results = [];
 const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra });
@@ -203,6 +205,20 @@ const code = `
   BB.init();
   __res("bac blanc reprise", BB.etat().reponses.e1q1 === "prêt élu bloqué");
   BB.vider();
+  // répertoire NSI : onglet, catégories, recherche
+  page = "sujets"; sjTab = "dir"; await go();
+  const dir = G("v").innerHTML;
+  const totalRes = Object.values(window.RESSOURCES_DATA || {}).reduce((s, l) => s + l.length, 0);
+  __res("répertoire NSI", /Répertoire NSI/.test(dir) && (dir.match(/class="card res"/g) || []).length === totalRes && /Ouvrir/.test(dir),
+    totalRes + " ressources");
+  __res("répertoire catégories", Object.keys(window.RESSOURCES_DATA || {}).length === 8 && /Cours et sites de référence/.test(dir));
+  dirSetQ("python");
+  __res("répertoire recherche", (G("dir-res").innerHTML.match(/class="card res"/g) || []).length >= 3 && /sur \d+|sur 58/.test(G("dir-cnt").textContent),
+    G("dir-cnt").textContent);
+  dirSetQ("zzzz");
+  __res("répertoire recherche vide", /Aucune ressource/.test(G("dir-res").innerHTML));
+  dirSetQ("");
+  __res("répertoire liens https", [...dir.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => !/^https?:/.test(h) && h !== "#").length === 0);
   // menu mobile : tiroir refermable (Échap, fond, navigation)
   const navEl = { classList: { set: new Set(), toggle(c, v) { v === undefined ? (this.set.has(c) ? this.set.delete(c) : this.set.add(c)) : (v ? this.set.add(c) : this.set.delete(c)); }, contains(c) { return this.set.has(c); } }, querySelector: () => null };
   G("nav").classList = navEl.classList;
