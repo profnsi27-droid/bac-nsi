@@ -188,7 +188,14 @@ aside a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;wi
 const SUPABASE_URL="https://bneybxldvafdjpbpbgxt.supabase.co";
 const SUPABASE_KEY="sb_publishable__Ow8QZxA8-XTSmUQ9qGHCA_dd03014Y";
 /* ================================================================= */
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+/* Repli si la bibliothèque Supabase ne s'est pas chargée (hors ligne, CDN bloqué) :
+   le site reste consultable (annales intégrées, entraînement express) au lieu de rester bloqué. */
+const sb=(typeof supabase!=="undefined"&&supabase&&typeof supabase.createClient==="function")
+ ? supabase.createClient(SUPABASE_URL,SUPABASE_KEY)
+ : (()=>{const miss=()=>Promise.resolve({data:[],error:null});
+     const q=()=>{const p=miss();["select","insert","update","delete","eq","neq","order","limit","range","match","upsert","single"].forEach(m=>p[m]=q);return p};
+     if(!document.getElementById("offline-note")){const n=document.createElement("div");n.id="offline-note";n.className="card";n.style.borderLeft="5px solid var(--ko)";n.innerHTML="⚠️ <b>Mode hors ligne.</b> La connexion à la base du site est indisponible : les annales intégrées et l'entraînement express restent utilisables, mais pas les comptes ni les exercices interactifs.";document.addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("v");if(v&&v.parentNode)v.parentNode.insertBefore(n,v)},{once:true})}
+     return {auth:{onAuthStateChange(){},getSession:miss,signInWithPassword:miss,signUp:miss,signOut:miss},from:q,storage:{from:()=>({upload:miss,createSignedUrl:miss})}}})();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const LV={P:"Première",T:"Terminale",PT:"Première · Terminale"};

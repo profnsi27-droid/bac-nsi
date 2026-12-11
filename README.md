@@ -19,4 +19,13 @@ Sujets officiels © Ministère de l'Éducation nationale. Le site ne fait que re
 
 ## Utilisation
 
-Ouvrir `index.html` dans un navigateur (ou le publier tel quel, par exemple via GitHub Pages). La connexion et les données (cours, exercices, annales, résultats) passent par un projet Supabase configuré en tête du script ; sans données publiées, le site reste utilisable grâce aux annales intégrées et à l'entraînement express.
+Ouvrir `index.html` dans un navigateur (ou le publier tel quel, par exemple via GitHub Pages).
+
+Pour un aperçu local (utile pour les exercices Python/SQL qui chargent Pyodide et sql.js en WebAssembly) :
+
+```bash
+python3 serve.py            # http://localhost:8000
+PORT=8080 python3 serve.py  # autre port
+```
+
+`serve.py` sert les fichiers de la racine en `application/wasm` pour les `.wasm`, sans cache sur le HTML. Sans connexion à Supabase, le site s'ouvre en mode hors ligne : les annales intégrées et l'entraînement express restent utilisables. La connexion et les données (cours, exercices, annales, résultats) passent par un projet Supabase configuré en tête du script ; sans données publiées, le site reste utilisable grâce aux annales intégrées et à l'entraînement express.
