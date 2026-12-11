@@ -9,6 +9,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎓%3C/text%3E%3C/svg%3E">
 <script src="libs/supabase.js"></script>
 <script src="data/annales.js"></script>
+<script src="data/cours.js"></script>
+<script src="data/devoirs.js"></script>
 <script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
 <style>
 :root{--bg:#f4f8fd;--card:#fff;--tx:#0f2342;--mu:#5a6b85;--pr:#0b2e66;--ac:#2f8be6;--soft:#e3f0fd;--bd:#d6e2f2;--ok:#1a8f4b;--ko:#c93a3a}
@@ -41,7 +43,21 @@ pre.code code{font:inherit}
 .note{background:var(--card);border:1px dashed var(--ac);border-radius:10px;padding:10px 14px;color:var(--pr)}
 .toc{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:10px 0 6px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
 .toc a{color:var(--ac);cursor:pointer}.toc a:hover{text-decoration:underline}
+.cours article pre.code{background:linear-gradient(180deg,#10233f,#0d1b31);color:#e6f0ff;border:1px solid #1f3a5f;border-radius:10px;padding:12px 14px;overflow:auto;margin:.8em 0;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.cours article pre.code code{font:inherit}
+.cours article h2.part{border-bottom:3px solid var(--ac);padding-bottom:4px;margin-top:1.6em}
+.cours article h3 .num{display:inline-block;min-width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:var(--ac);color:#fff;font-size:14px;margin-right:8px;vertical-align:2px}
+.cours article figure.fig{margin:1em 0;text-align:center}
+.cours article figure.fig svg{max-width:100%;height:auto;background:var(--card);border:1px solid var(--bd);border-radius:10px}
+.cours article figcaption{font-size:13px;color:var(--mu);margin-top:4px}
+@media print{.cours article pre.code{background:#f4f4f4;color:#111;border-color:#ccc}.cours details{display:block}}
+.devs details.card.dev{margin-bottom:10px}
 .pn{display:flex;justify-content:space-between;gap:10px;margin-top:30px;flex-wrap:wrap}
+.card.src{border-left:5px solid var(--ac)}.card.src ul{margin:.3em 0 .5em;padding-left:1.2em}.card.src a{color:var(--ac)}
+.devs details.card.dev summary{list-style:none;cursor:pointer}.devs details.card.dev summary::-webkit-details-marker{display:none}
+.devs details.card.dev[open]{border-color:var(--ac)}
+.devs a.btn.g{display:inline-block;background:var(--soft);color:var(--pr);border-radius:8px;padding:8px 14px;margin:2px;text-decoration:none;font-size:14px}
+.tb{width:100%}
 @media(max-width:800px){.cours article{font-size:16px}.cours article h3{font-size:18px}}
 
 .fb{background:var(--soft);border-radius:10px;padding:8px 12px;margin-top:8px}.fb table{margin:6px 0}
@@ -206,20 +222,24 @@ const T=()=>prof&&prof.role=="teacher";
 const msg=(t,ok)=>alert((ok?"✔ ":"✘ ")+t);
 const chk=async(p,m)=>{const {error}=await p;if(error)msg(error.message);else if(m)msg(m,1);return !error};
 
-const boot=async()=>{try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
+/* Lien direct vers un cours : #cours=identifiant (partageable, utilisé par les QR codes) */
+const deepCours=()=>{const m=/^#cours=([\w-]+)$/.exec(location.hash||"");if(m&&COURS_SEED.some(c=>c.id===m[1])){cur=m[1];page="cours"}else cur=null};
+const boot=async()=>{deepCours();try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
+if(typeof addEventListener=="function")addEventListener("hashchange",()=>{if(/^#cours=/.test(location.hash)){deepCours();go();scrollTo(0,0)}});
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else setTimeout(boot,0);
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(async()=>{me=s?.user||null;prof=null;
  if(me){const {data}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=data}go()},0)});
 
 function menu(){const sec=x=>`<div class="nav-sec">${x}</div>`,it=(p,l)=>`<a class="${p==page?"on":""}" onclick="nav('${p}')">${l}</a>`;
- let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+sec("Apprendre")+it("accueil","🏠 Accueil")+it("cours","📚 Cours")+it("entrainement","⚡ Entraînement express")+sec("Bac")+it("sujets","📝 Sujets & corrigés");
+ let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+sec("Apprendre")+it("accueil","🏠 Accueil")+it("cours","📚 Cours")+it("entrainement","⚡ Entraînement express")+it("devoirs","📝 Devoirs et notes")+sec("Bac")+it("sujets","📝 Sujets & corrigés");
  if(me)h+=sec("Mon espace")+it("exercices","🧩 Exercices")+(T()?"":it("progres","📈 Ma progression"))+it("devoirs","📝 Devoirs et notes");
  if(T())h+=sec("Enseignant")+it("suivi","📈 Suivi des élèves")+it("admin","⚙️ Administration")+it("exadmin","🛠️ Gérer les exercices")+it("annadmin","🏛️ Gérer les annales")+it("outils","🔧 Outils hors ligne");
  h+=`<a onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">🌗 Clair / sombre</a>`+(me?it("out","🚪 Déconnexion"):it("login","🔐 Connexion"))+(me?`<div class="who">👤 ${esc(prof?.full_name||me.email||"")}<small>${T()?"Enseignant":"Élève"}</small></div>`:"");
  $("nav").innerHTML=h}
 function tg(){$("nav").classList.toggle("open");$("scrim").classList.toggle("show")}
 async function nav(p){$("nav").classList.remove("open");$("scrim").classList.remove("show");if(p=="out"){await sb.auth.signOut();page="accueil";return}page=p;cur=null;exc=null;go();scrollTo(0,0)}
-function openCourse(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");page="cours";cur=id;go();scrollTo(0,0)}
+function openCourse(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");page="cours";cur=id;go();scrollTo(0,0);history.replaceState(null,"","#cours="+id)}
+function copyLink(id){try{const u=location.origin+location.pathname+"#cours="+id;history.replaceState(null,"","#cours="+id);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>msg("Lien du cours copié : "+u,1),()=>prompt("Lien du cours :",u))}catch(e){prompt("Lien du cours",location.href)}}
 function goLevel(l){lvc=l;nav("cours")}
 function exFor(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");exc=id;kx="Tous";page="exercices";cur=null;go();scrollTo(0,0)}
 if(typeof addEventListener=="function")addEventListener("scroll",()=>{const r=$("rp");if(!r)return;if(page=="cours"&&cur){const h=document.documentElement.scrollHeight-innerHeight;r.style.width=(h>0?Math.min(100,100*scrollY/h):0)+"%"}else r.style.width="0"});
@@ -228,42 +248,63 @@ async function go(){menu();const v=$("v");
 
 const VIEW={
 accueil:async()=>{const safe=p=>Promise.resolve(p).catch(()=>({data:[]}));const [c,a,e]=await Promise.all([safe(sb.from("courses").select("id,title,level,summary,chapter_order").eq("published",true).order("chapter_order")),safe(sb.from("assignments").select("id").eq("kind","sujet_bac").eq("published",true)),me?safe(sb.from("exercises").select("id").eq("published",true)):Promise.resolve({data:null})]);
- const cs=c.data||[],nc=cs.length,ns=(a.data||[]).length+BUILTIN_ANNALES.length,ne=e.data?e.data.length:null;
+ const cs0=c.data||[],cs=cs0.length?cs0:COURS_SEED,nc=cs.length,ns=(a.data||[]).length+BUILTIN_ANNALES.length,ne=e.data?e.data.length:null;
  /* sujets récents : sessions les plus récentes, en privilégiant ceux qui ont un corrigé */
  const recent=[...BUILTIN_ANNALES].sort((x,y)=>((y.annee_bac-x.annee_bac)||((y.corrections||[]).length-(x.corrections||[]).length)||String(y.date_epreuve||"").localeCompare(String(x.date_epreuve||"")))).slice(0,6);
- return `<section class="hero"><div class="hero-grid"><div><h1>Réussir la spécialité NSI,<br>de la Première au bac</h1><p>Des cours clairs, des exercices interactifs corrigés tout de suite, des sujets de bac avec corrigés détaillés, et un suivi pour avancer à votre rythme.</p><div class="hero-cta"><a class="btn w" onclick="nav('cours')">📚 Commencer par les cours</a><a class="btn g" onclick="nav('sujets')">📝 Sujets de bac</a><a class="btn g" onclick="nav('entrainement')">⚡ Entraînement express</a></div><div class="hero-chips">${["SQL","Python","Piles & files","Arbres","Graphes","Réseaux","Récursivité","POO"].map(x=>`<span>${x}</span>`).join("")}</div></div><div class="hero-code"><pre>def parcours(g, s):
+ return `<section class="hero"><div class="hero-grid"><div><h1>Réussir la spécialité NSI,<br>de la Première au bac</h1><p>Des cours clairs, des exercices interactifs corrigés tout de suite, des sujets de bac avec corrigés détaillés, et un suivi pour avancer à votre rythme.</p><div class="hero-cta"><a class="btn w" onclick="nav('cours')">📚 Commencer par les cours</a><a class="btn g" onclick="nav('sujets')">📝 Sujets de bac</a><a class="btn g" onclick="nav('entrainement')">⚡ Entraînement express</a></div><div class="hero-chips">${["SQL","Python","Piles & files","Arbres","Graphes","Réseaux","Récursivité","POO","Dynamique","Sécurité"].map(x=>`<span>${x}</span>`).join("")}</div></div><div class="hero-code"><pre>def parcours(g, s):
     vus, file = [], [s]
     while file:
         u = file.pop(0)
         vus.append(u)
         file += g[u]
     return vus</pre><small>Parcours en largeur — un classique du bac</small></div></div></section>
- <div class="kpis"><div class="card kpi"><span class="stat">${nc}</span><span>chapitres de cours</span></div><div class="card kpi"><span class="stat">${BUILTIN_ANNALES.length}</span><span>épreuves écrites 2021 → 2026<br><small>${BUILTIN_ANNALES.filter(x=>(x.corrections||[]).length).length} avec corrigés</small></span></div><div class="card kpi"><span class="stat">${ne===null?"🧩":ne}</span><span>${ne===null?"exercices interactifs (après connexion)":"exercices interactifs"}</span></div><div class="card kpi"><span class="stat">${EXOS.length}</span><span>exercices express sans inscription</span></div></div>
+ <div class="kpis"><div class="card kpi"><span class="stat">${nc}</span><span>chapitres de cours</span></div><div class="card kpi"><span class="stat">${BUILTIN_ANNALES.length}</span><span>épreuves écrites 2021 → 2026<br><small>${BUILTIN_ANNALES.filter(x=>(x.corrections||[]).length).length} avec corrigés</small></span></div><div class="card kpi"><span class="stat">${ne===null?"🧩":ne}</span><span>${ne===null?"exercices interactifs (après connexion)":"exercices interactifs"}</span></div><div class="card kpi"><span class="stat">${EXOS.length}</span><span>exercices express sans inscription</span></div><div class="card kpi"><span class="stat">${DEVOIRS.length}</span><span>devoirs avec sujet et corrigé</span></div></div>
  <div class="sec-t"><h3>📝 Sujets & corrigés du bac</h3><a class="mu" style="cursor:pointer" onclick="nav('sujets')">Tout voir →</a></div>
  <div class="lvl"><div class="card" onclick="sjTab='an';nav('sujets')"><span class="tag">Annales officielles</span><h3>🏛️ Sujets par session</h3><p>PDF officiels par année et par centre, avec corrigés et thèmes des exercices (2023 et 2026 intégrés).</p></div><div class="card" onclick="sjTab='ex';nav('sujets')"><span class="tag">Par thème</span><h3>🧠 Exercices corrigés</h3><p>Exercices de type bac classés par thème : SQL, Python, graphes, arbres, réseaux, récursivité…</p></div><div class="card" onclick="sjTab='res';nav('sujets')"><span class="tag">Partenaires</span><h3>🔗 Ressources externes</h3><p>ToutMonExam, Math93, NSI Meyroneinc et Cours-NSI : les meilleures bibliothèques de sujets et corrigés.</p></div></div>
  <div class="sec-t"><h3>🆕 Sujets récents</h3><a class="mu" style="cursor:pointer" onclick="sjTab='an';nav('sujets')">Toutes les annales →</a></div>
  <div class="grid">${recent.map(x=>`<div class="card ann"><div class="ann-top"><span class="tag">${esc(x.centre)}</span><span class="src-badge">${esc(x.src)}</span>${(x.corrections||[]).length?`<span class="cor-badge">✅ Corrigé</span>`:""}</div><b>Bac ${esc(x.annee_bac)} — ${esc(x.variante||"")}</b><small class="mu">${esc(String(x.contenu||"").split(" | ").slice(0,2).join(" · "))}…</small><div class="links">${x.sujet_url?lk(x.sujet_url,"📄 Sujet"):""}${(x.corrections||[]).map(cc=>lk(cc.u,"✅ Corrigé","cor")).join("")}</div></div>`).join("")}</div>
+ ${DEVOIRS.length?`<div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
  <div class="sec-t"><h3>Comment ça marche ?</h3></div>
  <div class="steps"><div class="card"><div class="ic">📖</div><b>1. Comprendre</b><p>Lisez le cours : définitions, exemples et erreurs fréquentes, avec le code mis en forme.</p></div><div class="card"><div class="ic">🧩</div><b>2. S'entraîner</b><p>Exercices interactifs : Python, SQL, algorithmes à compléter, piles, arbres et graphes à manipuler. Correction immédiate.</p></div><div class="card"><div class="ic">🎯</div><b>3. Se tester</b><p>Sujets de bac corrigés par thème, annales officielles par session, puis devoirs à rendre en ligne et suivi de votre progression.</p></div></div>
  ${nc?`<div class="sec-t"><h3>Les cours</h3><a class="mu" style="cursor:pointer" onclick="nav('cours')">Tout voir →</a></div><div class="grid">${cs.slice(0,6).map((x,k)=>`<div class="card cc" onclick="openCourse('${x.id}')"><span class="n">Chapitre ${k+1}</span><b>${esc(x.title)}</b><small>${esc(x.summary||"")}</small><br><span class="tag">${LV[x.level]}</span></div>`).join("")}</div>`:""}`},login:async()=>`<div class="auth"><h2>Bienvenue 👋</h2><p class="mu">Connectez-vous pour faire les exercices, suivre votre progression et rendre vos devoirs.</p><div class="card"><label>Nom complet (à renseigner pour créer un compte)</label><input id="nm"><label>Email</label><input id="em" type="email"><label>Mot de passe (8 caractères min.)</label><input id="pw" type="password">
 <button onclick="auth(0)">Se connecter</button><button class="sec" onclick="auth(1)">Créer un compte</button><p class="mu"><small>Pas encore de compte ? Renseignez votre nom, votre email et un mot de passe, puis cliquez sur « Créer un compte ».</small></p></div></div>`,
-cours:async()=>{const {data,error}=await sb.from("courses").select("*").eq("published",true).order("chapter_order");if(error)throw error;
+cours:async()=>{let {data,error}=await Promise.resolve(sb.from("courses").select("*").eq("published",true).order("chapter_order")).catch(e=>({data:[],error:e}));
+ if(error||!data||!data.length)data=COURS_SEED;
+ const SRC={};data.forEach(c=>{const s=(c.sources&&c.sources.length?c.sources:COURS_SRC[c.id])||[];if(s.length)SRC[c.id]=s});
  if(cur){const k=data.findIndex(x=>x.id==cur);if(k>=0){const c=data[k],r=renderCours(c.content,c.title),pv=data[k-1],nx=data[k+1],er=me?await sb.from("exercises").select("id").eq("course_id",c.id).eq("published",true):null,ne=er&&er.data?er.data.length:0,mn=Math.max(1,Math.round(String(c.content||"").split(/\s+/).length/180));
-  return `<div class="cours"><button class="sec" onclick="cur=null;go();scrollTo(0,0)">← Tous les cours</button><h2>${esc(c.title)}</h2><div class="tools"><span class="tag">${LV[c.level]}</span><span class="tag">Chapitre ${k+1} sur ${data.length}</span><span class="tag">≈ ${mn} min de lecture</span><button class="sec" onclick="print()">🖨 Imprimer / PDF</button></div>
+  return `<div class="cours"><button class="sec" onclick="cur=null;go();scrollTo(0,0)">← Tous les cours</button><h2>${esc(c.title)}</h2><div class="tools"><span class="tag">${LV[c.level]}</span><span class="tag">Chapitre ${k+1} sur ${data.length}</span><span class="tag">≈ ${mn} min de lecture</span><button class="sec" onclick="print()">🖨 Imprimer / PDF</button><button class="sec" onclick="copyLink('${c.id}')">🔗 Copier le lien</button></div>
 ${r.heads.length>3?`<nav class="toc"><b>Plan :</b>${r.heads.map(x=>`<a onclick="document.getElementById('${x[0]}').scrollIntoView({behavior:'smooth'})">${esc(x[1])}</a>`).join("")}</nav>`:""}
-<article>${r.html||"<p>Contenu à venir.</p>"}</article>${c.pdf_path?`<p><a href="${SUPABASE_URL}/storage/v1/object/public/course-files/${encodeURI(c.pdf_path)}" target="_blank">📄 PDF du cours</a></p>`:""}
+<article>${r.html||"<p>Contenu à venir.</p>"}</article>
+${(function(){const m=chapExos(c.id);return m.length?`<div class="card practice"><div><b>🧩 S'exercer tout de suite sur ce chapitre</b><br>Exercices express corrigés immédiatement, sans compte : ${m.map(x=>esc(x.title)).join(" · ")}.</div><button onclick="goEx('${m[0].id}')">Faire les exercices</button></div>`:""})()}
+${(SRC[c.id]||[]).length?`<div class="card src"><b>📚 Sources de ce chapitre</b><ul>${SRC[c.id].map(s=>{const u=Array.isArray(s)?s[1]:s.u,t=Array.isArray(s)?s[0]:s.t;return `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`}).join("")}</ul><p class="mu"><small>Contenu rédigé pour ce site à partir du programme officiel de Terminale (BO spécial n°8 du 25 juillet 2019) et de ces ressources ; les liens ouvrent les cours originaux pour aller plus loin.</small></p></div>`:""}${c.pdf_path?`<p><a href="${SUPABASE_URL}/storage/v1/object/public/course-files/${encodeURI(c.pdf_path)}" target="_blank">📄 PDF du cours</a></p>`:""}
 ${me?(ne?`<div class="card practice"><div><b>🧩 S’entraîner sur ce chapitre</b><br>${ne} exercice${ne>1?"s":""} interactif${ne>1?"s":""} avec correction immédiate.</div><button onclick="exFor('${c.id}')">Commencer les exercices</button></div>`:`<p class="mu">Pas encore d’exercice interactif pour ce chapitre.</p>`):`<div class="card practice"><div><b>🧩 Des exercices corrigés vous attendent</b><br>Connectez-vous pour accéder aux exercices de ce chapitre et suivre votre progression.</div><button onclick="nav('login')">Se connecter</button></div>`}
 <div class="pn">${pv?`<button class="sec" onclick="cur='${pv.id}';go();scrollTo(0,0)">← ${esc(pv.title)}</button>`:"<span></span>"}${nx?`<button onclick="cur='${nx.id}';go();scrollTo(0,0)">${esc(nx.title)} →</button>`:""}</div></div>`}}
  const shown=data.map((c,k)=>({c,k})).filter(x=>lvc=="Tous"||x.c.level.includes(lvc));
  return `<h2>Cours</h2><div><b>Niveau :</b> ${[["Tous","Tous"],["P","Première"],["T","Terminale"]].map(l=>`<button class="${l[0]==lvc?"":"sec"}" onclick="lvc='${l[0]}';go()">${l[1]}</button>`).join("")}</div>
 ${shown.length?`<div class="grid">${shown.map(x=>`<div class="card cc" onclick="cur='${x.c.id}';go();scrollTo(0,0)"><span class="n">Chapitre ${x.k+1}</span><b>${esc(x.c.title)}</b><small>${esc(x.c.summary||"")}</small><br><span class="tag">${LV[x.c.level]}</span></div>`).join("")}</div>`:"<p>Aucun cours publié pour ce niveau.</p>"}`},
-devoirs:async()=>{if(!me)return `<h2>Devoirs et notes</h2><div class="empty">Cette page est réservée aux élèves connectés.<br><button onclick="nav('login')">🔐 Se connecter</button></div>`;const [a,s,co]=await Promise.all([sb.from("assignments").select("*").eq("published",true).neq("kind","sujet_bac").order("created_at",{ascending:false}),
- sb.from("submissions").select("*,grades(*)").eq("student_id",me.id),sb.from("corrections").select("*")]);if(a.error)throw a.error;
- return `<h2>Devoirs et notes</h2>`+(a.data.length?a.data.map(x=>{const su=(s.data||[]).find(y=>y.assignment_id==x.id),g=su?.grades,c=(co.data||[]).find(y=>y.assignment_id==x.id);
- return `<div class="card"><b>${esc(x.title)}</b> <span class="tag">${x.kind}</span> ${x.due_at?"· à rendre avant le "+new Date(x.due_at).toLocaleString("fr-FR"):""}${rich(x.statement||"")}
- ${g&&g.published?`<p class="ok"><b>Note : ${g.score}/20</b> — ${esc(g.comment||"")}</p>`:su?`<p class="ok">✔ Rendu le ${new Date(su.submitted_at).toLocaleString("fr-FR")} (en attente de note)</p>`:""}
- ${c?`<details><summary>Correction</summary>${rich(c.content||"")}</details>`:""}
- <textarea id="r${x.id}" rows="3" placeholder="Vos réponses…">${esc(su?.answers?.text||"")}</textarea><input type="file" id="f${x.id}" accept=".pdf,.py"><button onclick="rendre('${x.id}')">Déposer</button></div>`}).join(""):"<p>Aucun devoir publié.</p>")},
+devoirs:async()=>{
+ /* Sujets de devoirs du site (data/devoirs.js) : visibles sans compte, avec corrigé.
+    Les devoirs de la base (assignments) s'ajoutent par-dessus pour les élèves connectés. */
+ const fmtD=s=>{try{return new Date(s).toLocaleDateString("fr-FR",{day:"2-digit",month:"long",year:"numeric"})}catch(e){return String(s||"")}};
+ const pub=DEVOIRS.map((d,i)=>`<details class="card dev" id="dv${i}"><summary><span class="tag">${esc(d.kind)}</span> <b>${esc(d.title)}</b> <small class="mu">· ${esc(d.duration||"")} · ${fmtD(d.due)}</small><br><small class="mu">${esc(d.summary||"")}</small></summary>
+  ${rich(d.statement)}
+  <details class="dt cor"><summary>✅ Corrigé détaillé</summary>${rich(d.corrige)}</details>
+  <div class="tools"><button class="sec" onclick="openCourse('${d.chapter}')">📚 Revoir le cours</button><button class="sec" onclick="print()">🖨 Imprimer / PDF</button>${(d.sources||[]).map(s=>`<a class="btn g" href="${esc(Array.isArray(s)?s[1]:s.u)}" target="_blank" rel="noopener">🔗 ${esc(Array.isArray(s)?s[0]:s.t)}</a>`).join("")}</div></details>`).join("");
+ const head=`<h2>📝 Devoirs et notes</h2><p class="mu">${DEVOIRS.length} devoirs avec sujet et corrigé détaillé, à faire en autonomie ou en classe. Chaque devoir renvoie au chapitre de cours correspondant et à ses sources (Glassus, Pixees, e-nsi, Math93, Éduscol).</p>`;
+ const body=DEVOIRS.length?`<div class="devs">${pub}</div>`:`<div class="empty">Aucun devoir pour le moment.</div>`;
+ const notes=`<div class="card"><b>🎯 Barème et méthode</b><ul><li>Chaque devoir indique sa durée conseillée et la date de rendu indicative.</li><li>Commencez par le corrigé après avoir cherché : le barème détaillé est donné dans l'énoncé.</li><li>Les notes personnelles (devoirs rendus, notes /20, commentaires) apparaissent ci-dessous dès que votre professeur les publie.</li></ul><p class="mu"><small>Épreuve écrite du bac depuis 2024 : 3 h 30, trois exercices indépendants (6 + 6 + 8 points) ; épreuve pratique : 1 h, coefficient 0,25 de la note finale.</small></p></div>`;
+ if(!me)return head+body+notes+`<div class="empty">🔐 Connectez-vous pour déposer un devoir et consulter vos notes.</div><p><button onclick="nav('login')">Se connecter</button></p>`;
+ const [a,s,co]=await Promise.all([Promise.resolve(sb.from("assignments").select("*").eq("published",true).neq("kind","sujet_bac").order("created_at",{ascending:false})).catch(()=>({data:[]})),
+  Promise.resolve(sb.from("submissions").select("*,grades(*)").eq("student_id",me.id)).catch(()=>({data:[]})),Promise.resolve(sb.from("corrections").select("*")).catch(()=>({data:[]}))]);
+ const got=[];
+ (s.data||[]).forEach(su=>{const g=su.grades;if(g)got.push({t:(a.data||[]).find(y=>y.id==su.assignment_id)?.title||"Devoir",n:g.published?`${g.score}/20`:"en attente",c:g.comment||""})});
+ const mine=(a.data||[]).length?`<h3>Devoirs de la classe</h3>`+(a.data||[]).map(x=>{const su=(s.data||[]).find(y=>y.assignment_id==x.id),g=su?.grades,c=(co.data||[]).find(y=>y.assignment_id==x.id);
+  return `<div class="card"><b>${esc(x.title)}</b> <span class="tag">${esc(x.kind)}</span> ${x.due_at?"· à rendre avant le "+new Date(x.due_at).toLocaleString("fr-FR"):""}${rich(x.statement||"")}
+  ${g&&g.published?`<p class="ok"><b>Note : ${g.score}/20</b> — ${esc(g.comment||"")}</p>`:su?`<p class="ok">✔ Rendu le ${new Date(su.submitted_at).toLocaleString("fr-FR")} (en attente de note)</p>`:""}
+  ${c?`<details><summary>Correction</summary>${rich(c.content||"")}</details>`:""}
+  <textarea id="r${x.id}" rows="3" placeholder="Vos réponses…">${esc(su?.answers?.text||"")}</textarea><input type="file" id="f${x.id}" accept=".pdf,.py"><button onclick="rendre('${x.id}')">Déposer</button></div>`}).join(""):"";
+ const tbl=`<h3>Mes notes</h3>`+(got.length?`<div class="card"><table class="tb"><tr><th>Devoir</th><th>Note</th><th>Commentaire</th></tr>${got.map(g=>`<tr><td>${esc(g.t)}</td><td><b>${g.n}</b></td><td>${esc(g.c)}</td></tr>`).join("")}</table></div>`:`<p class="mu">Aucune note publiée pour le moment.</p>`);
+ return head+mine+body+notes+tbl},
 sujets:async()=>{if(sjTab=="an")return sjHead()+await annalesHtml();if(sjTab=="res")return sjHead()+ressourcesHtml();const [a,c]=await Promise.all([sb.from("assignments").select("id,title,statement,grading_scheme,level").eq("kind","sujet_bac").eq("published",true).order("title"),sb.from("corrections").select("*")]);if(a.error)throw a.error;
  SUJ=a.data.map(x=>{const m=x.title.match(/^\[([^\]]+)\]\s*(.*)$/);return {...x,th:m?m[1]:"Autres",ti:m?m[2]:x.title,pts:(x.grading_scheme||[]).reduce((s,q)=>s+q.pts,0),co:(c.data||[]).find(y=>y.assignment_id==x.id)}});
  TH=["Tous",...new Set((SUJ.length?SUJ:EXOS).map(x=>x.th))];if(!TH.includes(thm))thm="Tous";
@@ -306,7 +347,7 @@ annadmin:async()=>{const {data,error}=await sb.from("annales").select("*").order
  return `<h2>Gérer les annales</h2><p class="mu">${data.length} épreuves. Les liens ne sont pas vérifiés automatiquement : si un fichier change d’adresse, corrigez-le ici.</p><datalist id="centres">${["Métropole","Polynésie française","Asie Pacifique","Amérique du Nord","Amérique du Sud","Nouvelle-Calédonie","Antilles-Guyane","Centres étrangers","Liban","La Réunion","Mayotte","Sujet zéro"].map(c=>`<option value="${c}">`).join("")}</datalist><div class="card"><b>Nouvelle épreuve</b>${form(null)}</div>`
  +data.map(x=>`<details class="card"><summary>${esc(x.annee_bac)} · ${esc(x.centre)} — ${esc(x.date_epreuve||x.variante||"")}${x.date_epreuve&&x.variante?" ("+esc(x.variante)+")":""} ${x.published?"":"· brouillon"}</summary>${form(x)}</details>`).join("")},
 entrainement:async()=>{EXOS.forEach(x=>EX[x.id]=x);const ths=["Tous",...new Set(EXOS.map(x=>x.th))];if(!ths.includes(stTh))stTh="Tous";const sh=EXOS.filter(x=>stTh=="Tous"||x.th==stTh),done=Object.values(stDone).filter(Boolean).length;
- return `<h2>⚡ Entraînement express</h2><p class="mu">${EXOS.length} exercices corrigés immédiatement, sans inscription : SQL, Python, piles, arbres, graphes, réseaux, algorithmique, POO, bases de données et architecture — les thèmes qui tombent au bac.</p><div class="card scorebar"><span class="stat" id="stScore">${done} / ${EXOS.length}</span><span>exercices réussis</span><div class="bar"><i id="stBar" style="width:${100*done/EXOS.length}%"></i></div><button class="sec" onclick="stDone={};localStorage.removeItem(&quot;stDone&quot;);go()">↺ Réinitialiser</button></div><div class="chips">${ths.map(x=>`<button class="chip ${x==stTh?"on":""}" onclick="stTh='${x}';go()">${esc(x)}</button>`).join("")}</div><div class="exos">${sh.map(x=>`<div class="card exo"><div class="exo-h"><span class="kind ${x.kind}">${KL[x.kind]}</span><span class="tag">${esc(x.th)}</span><b>${esc(x.title)}</b></div>${rich(x.statement)}${exo(x)}<div id="fb${x.id}"></div></div>`).join("")}</div><p class="mu">Pour suivre votre progression et accéder aux exercices interactifs (Python et SQL exécutés dans le navigateur), <a style="cursor:pointer;color:var(--ac)" onclick="nav('login')">créez un compte gratuit</a>.</p>`},
+ return `<h2>⚡ Entraînement express</h2><p class="mu">${EXOS.length} exercices corrigés immédiatement, sans inscription : SQL, Python, piles, arbres, graphes, réseaux, algorithmique, POO, bases de données et architecture — les thèmes qui tombent au bac.</p><div class="card scorebar"><span class="stat" id="stScore">${done} / ${EXOS.length}</span><span>exercices réussis</span><div class="bar"><i id="stBar" style="width:${100*done/EXOS.length}%"></i></div><button class="sec" onclick="stDone={};localStorage.removeItem(&quot;stDone&quot;);go()">↺ Réinitialiser</button></div><div class="chips">${ths.map(x=>`<button class="chip ${x==stTh?"on":""}" onclick="stTh='${x}';go()">${esc(x)}</button>`).join("")}</div><div class="exos">${sh.map(x=>`<div class="card exo" id="ex${x.id}"><div class="exo-h"><span class="kind ${x.kind}">${KL[x.kind]}</span><span class="tag">${esc(x.th)}</span><b>${esc(x.title)}</b></div>${rich(x.statement)}${exo(x)}<div id="fb${x.id}"></div></div>`).join("")}</div><p class="mu">Pour suivre votre progression et accéder aux exercices interactifs (Python et SQL exécutés dans le navigateur), <a style="cursor:pointer;color:var(--ac)" onclick="nav('login')">créez un compte gratuit</a>.</p>`},
 exercices:async()=>{const {data,error}=await sb.from("exercises").select("*,courses(title)").eq("published",true).order("created_at");if(error)throw error;
  data.forEach(x=>EX[x.id]=x);EXL=data;RES={};if(!T()&&me){const rr=await sb.from("exercise_results").select("*").eq("student_id",me.id);(rr.data||[]).forEach(r=>RES[r.exercise_id]=r)}
  const base=exc?data.filter(x=>x.course_id==exc):data,ct=exc&&data.find(x=>x.course_id==exc)?.courses?.title,ks=["Tous",...Object.keys(KL).filter(k=>base.some(x=>x.kind==k))];if(!ks.includes(kx))kx="Tous";
@@ -377,6 +418,11 @@ const ASG=/^[a-z_][\w.\[\]"'()]*\s*(=|\+=|-=)\s/;
 const CALL=/^[a-z_][\w.]*\([^)]*\)\s*(#.*)?$/;
 const isCode=l=>/^\s{2,}\S/.test(l)||KW.test(l)||ASG.test(l)||CALL.test(l)||/^[a-z]+:$/.test(l)||/\S {2,}#/.test(l)||/^[A-F] : [01 ]+$/.test(l)||(l.split("|").length>2&&/ {2,}\|/.test(l));
 const fmt=s=>esc(s).replace(/^([A-ZÉÀ][^:()\d]{1,28}?) :/,"<b>$1 :</b>");
+/* Exercices express liés à un chapitre : on apparie sur des mots-clés (comme la recherche du site) */
+const CHAP_MOTS={"c-sql":["sql","requête","select"],"c-arbres":["arbre","abr","binaire"],"c-graphes":["graphe","parcours","largeur"],"c-piles-files":["pile","file","lifo","fifo"],"c-poo":["poo","classe","objet"],"c-recursivite":["récursivité","récursif","factorielle"],"c-dp":["diviser","dynamique","fibonacci","tri fusion"],"c-reseaux":["réseau","routage","ip"],"c-processus":["processus","tourniquet","ordonnancement"],"c-securite":["chiffrement","asymétrique","clé publique","https"],"c-calculabilite":["calculabilité","arrêt","turing","indécidable"],"c-recherche":["recherche textuelle","motif","bmh","comparaisons"],"c-somme":["puce","von neumann","registre","ordinateur"],"c-dict":["dictionnaire","csv","clé"]};
+function chapExos(id){const mots=CHAP_MOTS[id]||[];if(!mots.length)return[];
+ return EXOS.filter(x=>{const h=nrm(x.title+" "+x.statement+" "+x.th);return mots.some(w=>h.includes(nrm(w)))}).slice(0,3)}
+function goEx(id){const x=EXOS.find(y=>y.id==id);exc=null;kx="Tous";cur=null;stTh=x?x.th:"Tous";page="entrainement";go();setTimeout(()=>{const e=$("ex"+id);if(e){e.scrollIntoView({behavior:"smooth",block:"center"});e.style.outline="3px solid var(--ac)";setTimeout(()=>{e.style.outline=""},2500)}},200)}
 function renderCours(txt,title){
  const L=String(txt||"").replace(/\r/g,"").split("\n"),heads=[],flat=s=>nrm(s).replace(/[^a-z0-9]/g,"");
  let h="",i=0,ret=false;
@@ -387,7 +433,7 @@ function renderCours(txt,title){
   let m;
   if((m=l.match(/^\[\[schema:(\w+)\]\]$/))){h+=SCH[m[1]]?`<figure class="fig">${SCH[m[1]].f()}<figcaption>${esc(SCH[m[1]].cap)}</figcaption></figure>`:"";i++;continue}
   if(/^PARTIE \d+\./.test(l)){close();const id="h"+heads.length;const pt=sc(l).replace(/(\d+\. )(\p{Ll})/u,(a,b,c)=>b+c.toUpperCase());heads.push([id,pt]);h+=`<h2 class="part" id="${id}">${esc(pt)}</h2>`;i++;continue}
-  if((m=l.match(/^(\d+)\.\s+(.+)$/))&&m[2]===m[2].toUpperCase()&&/\p{Lu}/u.test(m[2])&&m[2].length<90){close();const id="h"+heads.length,t=sc(m[2]);heads.push([id,m[1]+". "+t]);h+=`<h3 id="${id}"><span class="num">${m[1]}</span>${esc(t)}</h3>`;if(/RETENIR/.test(m[2])){h+='<div class="retenir">';ret=true}i++;continue}
+  if((m=l.match(/^(\d+)\.\s+(.+)$/))&&m[2]===m[2].toUpperCase()&&/\p{Lu}/u.test(m[2])&&m[2].length<90){close();const id="h"+heads.length,t=sc(m[2]);heads.push([id,m[1]+". "+t]);h+=`<h3 id="${id}"><span class="num">${m[1]}.</span>${esc(t)}</h3>`;if(/RETENIR/.test(m[2])){h+='<div class="retenir">';ret=true}i++;continue}
   if(isCode(l)){const b=[];
    while(i<L.length){if(isCode(L[i])){b.push(L[i]);i++}else if(!L[i].trim()){let j=i;while(j<L.length&&!L[j].trim())j++;if(j<L.length&&isCode(L[j])){b.push("");i=j}else break}else break}
    h+=`<pre class="code"><code>${esc(b.join("\n"))}</code></pre>`;continue}
@@ -534,6 +580,14 @@ const M93="https://www.math93.com/index.php?option=com_content&view=article&id=1
    généré par tools/build-annales.py. Repli : liste vide -> seules les annales
    saisies dans la base du site sont affichées. */
 const BUILTIN_ANNALES=Array.isArray(window.ANNALES_DATA)?window.ANNALES_DATA:[];
+/* Cours rédigés (Terminale + rappels de Première), chargés depuis data/cours.js
+   (généré par tools/build-cours.py). Ils s'affichent quand la base ne fournit
+   aucun cours publié, ce qui rend le site consultable hors base et hors ligne. */
+const COURS_SEED=(Array.isArray(window.COURS_DATA)?window.COURS_DATA:[]).map((c,i)=>({id:c.id,title:c.title,level:c.level,summary:c.summary,theme:c.theme,content:c.content,chapter_order:(i+1)*10,published:true,sources:c.sources||[],seed:true}));
+/* Sujets de devoirs (sujet + corrigé) chargés depuis data/devoirs.js (tools/build-devoirs.py). */
+const DEVOIRS=Array.isArray(window.DEVOIRS_DATA)?window.DEVOIRS_DATA:[];
+const COURS_SRC={};
+COURS_SEED.forEach(c=>{COURS_SRC[c.id]=c.sources});
 /* ---- Exercices express (sans inscription, corrigés immédiatement) ---- */
 const EXOS=[
 {id:"st1",kind:"qcm",th:"SQL",title:"Requête SELECT avec WHERE",statement:"Que renvoie la requête suivante sur une table film(id, titre, annee) ?\nSELECT titre FROM film WHERE annee > 2000;",data:{options:["Les titres des films sortis après 2000","Tous les titres de la table","Les films sortis avant 2000","Une erreur SQL"],correct:0},explanation:"WHERE filtre les lignes : seules celles dont annee > 2000 sont retenues, et SELECT ne renvoie que la colonne titre."},
@@ -551,7 +605,13 @@ const EXOS=[
 {id:"st13",kind:"qcm",th:"Algorithmique",title:"Récursivité : factorielle",statement:"Avec fact(n) = 1 si n <= 1, sinon n * fact(n-1), que renvoie fact(4) ?",data:{options:["24","12","4","Une erreur"],correct:0},explanation:"fact(4) = 4 × 3 × 2 × 1 = 24."},
 {id:"st14",kind:"qcm",th:"POO",title:"Classe et objet",statement:"Dans c = Compte('Alice', 100), que représente c ?",data:{options:["Un objet de la classe Compte","La classe Compte elle-même","Une méthode de la classe","Un attribut de la classe"],correct:0},explanation:"Compte est la classe (le modèle) ; c est une instance, un objet créé à partir de cette classe."},
 {id:"st15",kind:"qcm",th:"Bases de données",title:"Clé étrangère",statement:"À quoi sert une clé étrangère dans un schéma relationnel ?",data:{options:["Référencer la clé primaire d'une autre table","Identifier chaque ligne de la table","Accélérer les requêtes","Supprimer une table"],correct:0},explanation:"La clé étrangère relie une ligne à la clé primaire d'une autre table et garantit l'intégrité référentielle."},
-{id:"st16",kind:"qcm",th:"Architecture",title:"Modèle de von Neumann",statement:"Dans le modèle de von Neumann, le processeur contient…",data:{options:["L'unité de commande, l'UAL et les registres","La mémoire vive","Le disque dur","La carte réseau"],correct:0},explanation:"Le processeur (CPU) regroupe l'unité de commande, l'unité arithmétique et logique (UAL) et les registres."}
+{id:"st16",kind:"qcm",th:"Architecture",title:"Modèle de von Neumann",statement:"Dans le modèle de von Neumann, le processeur contient…",data:{options:["L'unité de commande, l'UAL et les registres","La mémoire vive","Le disque dur","La carte réseau"],correct:0},explanation:"Le processeur (CPU) regroupe l'unité de commande, l'unité arithmétique et logique (UAL) et les registres."},
+{id:"st17",kind:"qcm",th:"Programmation dynamique",title:"Diviser pour régner : coût du tri fusion",statement:"Quelle est la complexité du tri fusion dans le pire des cas ?",data:{options:["O(n log n)","O(n²)","O(n)","O(log n)"],correct:0},explanation:"Le tri fusion découpe la liste en log2(n) niveaux et effectue O(n) comparaisons par niveau de fusion : O(n log n) dans tous les cas."},
+{id:"st18",kind:"short",th:"Programmation dynamique",title:"Fibonacci : nombre d'appels récursifs",statement:"Combien d'appels récursifs effectue fib(5) avec la version naïve fib(n) = fib(n-1) + fib(n-2) ? (un nombre)",data:{answers:["15","15 appels"]},explanation:"Le nombre d'appels suit 1, 1, 3, 5, 9, 15 : fib(5) déclenche 15 appels, car fib(3) et fib(2) sont recalculés plusieurs fois — d'où la mémoïsation."},
+{id:"st19",kind:"qcm",th:"Processus",title:"Processus et ordonnancement",statement:"Avec un ordonnancement en tourniquet (round-robin), que se passe-t-il à la fin du quantum d'un processus ?",data:{options:["Il retourne en fin de file des processus prêts","Il est supprimé du système","Il passe en état bloqué définitif","Il garde le processeur jusqu'à sa fin"],correct:0},explanation:"Le tourniquet remet le processus élu en fin de file s'il n'a pas terminé : chaque processus avance à tour de rôle, aucun n'est affamé."},
+{id:"st20",kind:"qcm",th:"Sécurité",title:"Chiffrement asymétrique",statement:"Avec un chiffrement asymétrique, avec quelle clé chiffre-t-on un message destiné à Alice ?",data:{options:["La clé publique d'Alice","La clé privée d'Alice","La clé privée de l'expéditeur","Aucune clé"],correct:0},explanation:"On chiffre avec la clé publique d'Alice : seule sa clé privée permet de déchiffrer. Pour signer, c'est l'inverse : on chiffre l'empreinte avec sa propre clé privée."},
+{id:"st21",kind:"qcm",th:"Calculabilité",title:"Calculabilité : le problème de l'arrêt",statement:"Le problème de l'arrêt (savoir si un programme s'arrête sur une entrée) est…",data:{options:["Indécidable : aucun algorithme ne peut le résoudre dans tous les cas","Décidable avec un ordinateur assez puissant","Décidable en Python seulement","Un problème non calculable mais décidable"],correct:0},explanation:"Turing a démontré qu'aucun algorithme ne peut décider de l'arrêt pour tous les programmes : c'est l'exemple de référence d'un problème indécidable."},
+{id:"st22",kind:"short",th:"Recherche textuelle",title:"Recherche textuelle naïve",statement:"Combien de comparaisons effectue la recherche naïve du motif « ab » dans le texte « aab » ? (un nombre)",data:{answers:["4"]},explanation:"Position 0 : a = a puis a ≠ b (2 comparaisons) ; position 1 : a = a, b = b, motif trouvé (2 comparaisons) : 4 au total."}
 ];
 const sjHead=()=>{const tb=(k,l)=>`<button role="tab" aria-selected="${sjTab==k}" class="${sjTab==k?"on":""}" onclick="sjTab='${k}';go()">${l}</button>`;
  return `<h2>Sujets & corrigés du bac</h2><div class="seg" role="tablist" aria-label="Sujets et corrigés">${tb("ex","🧠 Exercices corrigés par thème")+tb("an","🏛️ Annales officielles")+tb("res","🔗 Ressources partenaires")}</div>`};
@@ -572,7 +632,7 @@ function ressourcesHtml(){
   card("ToutMonExam","Sujets et corrigés classés par centre et par date, avec renvois vers TI-Planet, le Forum NSI et Math93 : utile pour retrouver un sujet précis.","https://toutmonexam.fr/annee.php?y=2025&m=12&xid=1&fid=12&sid=1&mid=49","2025-2026"),
   card("NSI Meyroneinc — annales 2023","Les 12 sujets 2023 (5 centres, jour 1 et jour 2, sujets zéro) avec les thèmes et les points de chaque exercice, hébergés en PDF.","https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/","2023"),
   card("Cours-NSI (forge Éducation nationale)","Les PDF officiels par année et le document « Thèmes des sujets du bac NSI écrit », publiés sur la forge de l'Éducation nationale.","https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/","Officiel"),
-  card("e-nsi — corrections détaillées","Corrections rédigées et commentées des exercices d'écrit, exercice par exercice, avec le code Python expliqué.","https://e-nsi.forge.aeif.fr/ecrit/","Corrigés"),
+  card("e-nsi — corrections détaillées","Corrections rédigées et commentées des exercices d'écrit, exercice par exercice, avec le code Python expliqué.","https://e-nsi.forge.aeif.fr/","Corrigés"),
   card("Forum NSI — centralisation des sujets","Fil de discussion qui recense les sujets et les corrigés proposés par la communauté des enseignants de NSI.","https://mooc-forums.inria.fr/moocnsi/t/centralisation-des-sujets-de-baccalaureat/3139","Communauté"),
  ];
  const annees=[...new Set(BUILTIN_ANNALES.map(x=>x.annee_bac))].sort((a,b)=>b-a);

@@ -4,26 +4,45 @@ Cours, exercices et corrigés pour la spécialité **NSI** (Première et Termina
 
 ## Ce que contient le site
 
-- **Cours** : chapitres publiés depuis Supabase, avec code, schémas SVG et fiches de révision.
+- **Cours** : **14 chapitres rédigés** (Terminale et rappel de Première) — arbres, graphes, piles et files, POO, récursivité, diviser pour régner et programmation dynamique, SQL, réseaux et routage, processus, sécurité des communications, calculabilité, recherche textuelle, systèmes sur puce, dictionnaires — avec code, encadrés « À retenir », plan, lien d'impression PDF, **sources citées** et renvoi vers les exercices d'entraînement. Les cours publiés dans Supabase prennent le pas ; à défaut, `data/cours.js` fournit le repli. Chaque chapitre a un lien partageable : `index.html#cours=c-sql`.
 - **Sujets & corrigés** : trois onglets
   - *Exercices corrigés par thème* : sujets de type bac publiés par l'enseignant (et, à défaut, les exercices express) filtrables par thème, niveau et mot-clé ;
   - *Annales officielles* : **82 épreuves écrites de 2021 à 2026, dont 70 avec au moins un corrigé**, filtrables par session, centre, notion et recherche, avec liens vers les PDF officiels et les corrigés ;
   - *Ressources partenaires* : Pixees (corrigés de David Roche), Éduscol, Math93, kxs.fr, ToutMonExam, NSI Meyroneinc, Cours-NSI, e-nsi, Forum NSI — puis le catalogue complet par session (6 tableaux).
 
-Le catalogue est généré dans `data/annales.js` par `tools/build-annales.py` (sources : Math93 2021-2026, NSI Meyroneinc 2023, Pixees, kxs.fr, Éduscol, Mydatalogger, F. Nativel). Pour l'enrichir, modifier `SUJETS` dans le script puis relancer :
+- **Entraînement express** : 22 exercices de type bac (SQL, Python, structures, arbres, graphes, réseaux, algorithmique, POO, bases de données, architecture, programmation dynamique, sécurité, calculabilité) corrigés immédiatement, sans inscription, avec score conservé dans le navigateur, et un bouton « s'exercer » sur chaque chapitre de cours.
+- **Devoirs et notes** : **8 devoirs avec sujet et corrigé détaillé** (évaluation diagnostique, DM 1 arbres, DS 1 SQL, DM 2 POO, DS 2 graphes, DM 3 réseaux, DS 3 algorithmique, bac blanc 3 h 30), visibles sans compte, chacun relié à son chapitre de cours et à ses sources ; les devoirs déposés et les notes personnelles s'ajoutent pour les élèves connectés (`data/devoirs.js`).
+
+Le catalogue des annales est généré dans `data/annales.js` par `tools/build-annales.py` (sources : Math93 2021-2026, NSI Meyroneinc 2023, Pixees, kxs.fr, Éduscol, Mydatalogger, F. Nativel). Pour l'enrichir, modifier `SUJETS` dans le script puis relancer :
 
 ```bash
 python3 tools/build-annales.py
 ```
 
-Vérifications : `node tests/check.js` (13 pages, 3 onglets, filtres, score de l'entraînement, liens).
-- **Entraînement express** : 16 exercices de type bac (SQL, Python, structures, arbres, graphes, réseaux, algorithmique, POO, bases de données, architecture) corrigés immédiatement, sans inscription, avec score conservé dans le navigateur.
-- **Exercices interactifs** (après connexion), **progression**, **devoirs et notes**, **suivi des élèves** et **administration** pour l'enseignant.
+- **Exercices interactifs** (après connexion), **progression**, **suivi des élèves** et **administration** pour l'enseignant.
+
+## Contenus de cours et devoirs
+
+Les cours et les devoirs sont rédigés pour ce site à partir du programme officiel de Terminale (BO spécial n°8 du 25 juillet 2019) et des ressources de référence citées chapitre par chapitre :
+
+- [Cours de Gilles Lassus (Terminale NSI)](https://glassus.github.io/terminale_nsi/) ;
+- [Pixees — informatique au lycée (David Roche)](https://pixees.fr/informatiquelycee/term/) ;
+- [e-nsi — ressources collectives en NSI](https://e-nsi.forge.aeif.fr/) ;
+- [Math93 — annales NSI corrigées](https://math93.com/index.php/annales-du-bac/annales-spe-nsi/) et [Éduscol](https://eduscol.education.gouv.fr/5199/annales-des-epreuves-du-baccalaureat-des-voies-generale-et-technologique).
+
+Les contenus sont générés depuis deux sources versionnées, à modifier puis à régénérer :
+
+```bash
+python3 tools/build-cours.py     # tools/cours-content.py   -> data/cours.js
+python3 tools/build-devoirs.py   # tools/devoirs-content.py -> data/devoirs.js
+```
+
+Vérifications : `node tests/check.js` (13 pages, 3 onglets, cours et devoirs, filtres, score de l'entraînement, liens).
 
 ## Sources des sujets et corrigés
 
 Sujets officiels © Ministère de l'Éducation nationale. Le site ne fait que renvoyer vers les sites d'origine :
-[ToutMonExam](https://toutmonexam.fr/), [Math93](https://www.math93.com/), [NSI Meyroneinc](https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/), [Cours-NSI](https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/), [kxs.fr](https://kxs.fr/sujets/terminale-ecrit), [e-nsi](https://e-nsi.forge.aeif.fr/ecrit/) et le [Forum NSI](https://mooc-forums.inria.fr/moocnsi/). Les corrigés de tiers ne sont pas relus par l'enseignant.
+[ToutMonExam](https://toutmonexam.fr/), [Math93](https://www.math93.com/), [NSI Meyroneinc](https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/), [Cours-NSI](https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/), [kxs.fr](https://kxs.fr/sujets/terminale-ecrit), [e-nsi](https://e-nsi.forge.aeif.fr/) et le [Forum NSI](https://mooc-forums.inria.fr/moocnsi/). Les corrigés de tiers ne sont pas relus par l'enseignant.
 
 ## Utilisation
 
