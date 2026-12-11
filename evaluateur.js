@@ -242,7 +242,7 @@ const EVAL = (() => {
         duree: sujet.duree, contenu: JSON.stringify(sujet), publie: true,
         avec_corrige: sujet.avec_corrige, cree: sujet.cree,
       };
-      const r = await sb.from("sujets_examens").upsert(ligne);
+      const r = await sb.from("sujets_examens").upsert(ligne, { onConflict: "id" });
       enLigne = !r.error; if (r.error) erreurBase = r.error.message || "table sujets_examens absente";
     } catch (e) { erreurBase = e.message || String(e); }
     chargerSujets();

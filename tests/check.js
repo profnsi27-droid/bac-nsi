@@ -203,6 +203,17 @@ const code = `
   BB.init();
   __res("bac blanc reprise", BB.etat().reponses.e1q1 === "prêt élu bloqué");
   BB.vider();
+  // menu mobile : tiroir refermable (Échap, fond, navigation)
+  const navEl = { classList: { set: new Set(), toggle(c, v) { v === undefined ? (this.set.has(c) ? this.set.delete(c) : this.set.add(c)) : (v ? this.set.add(c) : this.set.delete(c)); }, contains(c) { return this.set.has(c); } }, querySelector: () => null };
+  G("nav").classList = navEl.classList;
+  G("scrim").classList = { toggle() {}, add() {}, remove() {}, contains: () => false };
+  tg();
+  __res("menu mobile ouvert", navEl.classList.contains("open"));
+  tg();
+  __res("menu mobile refermé", !navEl.classList.contains("open"));
+  // diagnostic de la base : la vue outils l'affiche
+  page = "outils"; cur = null; await go();
+  __res("diagnostic base", /Base de données :/.test(G("v").innerHTML) && /Tester à nouveau/.test(G("v").innerHTML), (G("v").innerHTML.match(/Base de données : ([^<]*)/) || [])[1] || "");
   // liens externes sûrs
   page = "sujets"; sjTab = "an"; await go();
   const bad = [...G("al").innerHTML.matchAll(/href="([^"]*)"/g)].map(m => m[1]).filter(h => h !== "#" && !/^https?:/.test(h));

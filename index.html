@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BAC NSI – Plateforme pédagogique</title>
 <meta name="description" content="Cours, exercices interactifs, sujets de bac corrigés et suivi de progression pour la Première et la Terminale NSI.">
 <meta name="theme-color" content="#0b2e66">
@@ -25,7 +25,8 @@
 aside{width:230px;background:#0b2e66;color:#fff;padding:16px 10px;position:sticky;top:0;height:100vh;flex:none}
 aside h1{font-size:15px;margin:4px 10px 14px}aside a{display:block;padding:9px 12px;color:#cfe3fb;text-decoration:none;border-radius:8px;cursor:pointer}
 aside a.on,aside a:hover{background:#2f8be6;color:#fff}
-main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1000px}h2,h3{color:var(--pr)}
+main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1000px}
+@media(max-width:800px){main{max-width:none}}h2,h3{color:var(--pr)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:0 0 12px}
 button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;margin:2px}button.sec{background:var(--soft);color:var(--pr)}
 input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;margin:3px 0 8px}
@@ -335,20 +336,38 @@ aside a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;wi
 .exo-h b{color:var(--pr);font-size:17px}
 .kind{border-radius:20px;padding:2px 11px;font-size:12px;font-weight:700;color:#fff}
 .kind.qcm{background:#2f8be6}.kind.short{background:#7c5cd6}.kind.python{background:#1a8f4b}.kind.sql{background:#d97706}.kind.fill{background:#0e9aa7}.kind.interactive{background:#d6336c}
-@media(max-width:800px){.nav-sec{display:none}aside{flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:2px;padding:8px}aside h1{width:auto;margin:0 10px 0 4px;white-space:nowrap}aside a{white-space:nowrap;padding:7px 10px}aside .who{display:none}.filterbar{position:static}.year-h{position:static}.grid.ann{grid-template-columns:1fr}.hero-chips{font-size:12px}}
+/* ---- Menu mobile : tiroir vertical défilant (plus de barre horizontale) ---- */
+@media(max-width:800px){
+ body{display:block}
+ .top{position:sticky;top:0;z-index:40}
+ aside{position:fixed;left:0;top:0;bottom:0;width:min(86vw,300px);height:100dvh;transform:translateX(-104%);transition:transform .24s ease;z-index:60;
+   overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;flex-wrap:nowrap;
+   align-items:stretch;gap:2px;padding:14px 12px calc(24px + env(safe-area-inset-bottom,0px));padding-top:calc(14px + env(safe-area-inset-top,0px));
+   box-shadow:0 0 40px rgba(0,0,0,.35)}
+ aside.open{transform:none}
+ aside h1{width:auto;margin:2px 10px 10px;white-space:normal}
+ aside a{display:flex;white-space:normal;padding:11px 12px;font-size:15.5px;border-radius:10px}
+ aside a.on::before{display:none}
+ aside .nav-sec{display:block;margin:14px 12px 4px}
+ aside .who{display:block;margin-top:14px}
+ .scrim.show{display:block;position:fixed;inset:0;background:rgba(4,14,32,.55);z-index:55;animation:fadeIn .18s}
+ .filterbar{position:static}.year-h{position:static}.grid.ann{grid-template-columns:1fr}.hero-chips{font-size:12px}
+}
 @media print{.filterbar,.chips,.year-h{position:static}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <a class="skip" href="#v">Aller au contenu</a><div id="rp"></div>
-<div class="top"><button class="sec" onclick="tg()" aria-label="Menu">☰</button><b>🎓 BAC NSI</b></div>
+<div class="top"><button class="sec" onclick="tg()" aria-label="Ouvrir le menu" aria-controls="nav" aria-expanded="false">☰</button><b>🎓 BAC NSI</b></div>
 <aside id="nav"></aside><div id="scrim" class="scrim" onclick="tg()"></div>
 <main id="v">Chargement…</main>
 <script>
 /* ====== CONFIGURATION (clé publique, sans danger à publier) ====== */
 const SUPABASE_URL="https://bneybxldvafdjpbpbgxt.supabase.co";
 const SUPABASE_KEY="sb_publishable__Ow8QZxA8-XTSmUQ9qGHCA_dd03014Y";
+/* État de la base en ligne : renseigné par le test de connexion ci-dessous. */
+let DB_OK=null, DB_ERREUR="";
 /* ================================================================= */
 /* Repli si la bibliothèque Supabase ne s'est pas chargée (hors ligne, CDN bloqué) :
    le site reste consultable (annales intégrées, entraînement express) au lieu de rester bloqué. */
@@ -369,7 +388,21 @@ const chk=async(p,m)=>{const {error}=await p;if(error)msg(error.message);else if
 
 /* Lien direct vers un cours : #cours=identifiant (partageable, utilisé par les QR codes) */
 const deepCours=()=>{const m=/^#cours=([\w-]+)$/.exec(location.hash||"");if(m&&COURS_SEED.some(c=>c.id===m[1])){cur=m[1];page="cours"}else cur=null};
-const boot=async()=>{deepCours();if(location.hash==="#simulateur"){page="simulateur";cur=null;scrollTo(0,0)}
+/* Vérifie que la base répond et que les tables du site existent.
+   Une seule requête, sans conséquence : la page reste utilisable en cas d'échec. */
+async function testerBase(){
+ try{
+  const r=await sb.from("annales").select("id").limit(1);
+  if(r&&!r.error){DB_OK=true;DB_ERREUR="";return true}
+  const msg=(r&&r.error&&(r.error.message||r.error.code))||"";
+  // « relation does not exist » ou « schema cache » : base joignable, schéma incomplet
+  DB_OK=/relation|does not exist|schema cache/i.test(msg)?"schema":false;
+  DB_ERREUR=msg;
+ }catch(e){DB_OK=false;DB_ERREUR=e.message||String(e)}
+ return DB_OK===true;
+}
+
+const boot=async()=>{deepCours();testerBase();if(location.hash==="#simulateur"){page="simulateur";cur=null;scrollTo(0,0)}
  if(location.hash==="#bacblanc"){page="bacblanc";cur=null;scrollTo(0,0)}
  if(location.hash==="#eleves"){page="eleves";cur=null;scrollTo(0,0)}try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
 if(typeof addEventListener=="function")addEventListener("hashchange",()=>{if(/^#cours=/.test(location.hash)){deepCours();go();scrollTo(0,0)}});
@@ -383,7 +416,17 @@ function menu(){const sec=x=>`<div class="nav-sec">${x}</div>`,it=(p,l)=>`<a cla
  if(T())h+=sec("Enseignant")+it("suivi","📈 Suivi des élèves")+it("admin","⚙️ Administration")+it("exadmin","🛠️ Gérer les exercices")+it("annadmin","🏛️ Gérer les annales")+it("outils","🔧 Outils hors ligne");
  h+=`<a onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">🌗 Clair / sombre</a>`+(me?it("out","🚪 Déconnexion"):it("login","🔐 Connexion"))+(me?`<div class="who">👤 ${esc(prof?.full_name||me.email||"")}<small>${T()?"Enseignant":"Élève"}</small></div>`:"");
  $("nav").innerHTML=h}
-function tg(){$("nav").classList.toggle("open");$("scrim").classList.toggle("show")}
+function tg(){
+ const ouvrir=!$("nav").classList.contains("open");
+ $("nav").classList.toggle("open",ouvrir);$("scrim").classList.toggle("show",ouvrir);
+ if(document.body&&document.body.style)document.body.style.overflow=ouvrir?"hidden":"";
+ const b=$("nav").querySelector("a");if(ouvrir&&b)b.focus();
+ tgo();
+}
+function tgo(){
+ const b=document.querySelector&&document.querySelector(".top button");if(b)b.setAttribute("aria-expanded",$("nav").classList.contains("open")?"true":"false");
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("nav").classList.contains("open"))tg()});
 async function nav(p){$("nav").classList.remove("open");$("scrim").classList.remove("show");if(p=="out"){await sb.auth.signOut();page="accueil";return}page=p;cur=null;exc=null;go();scrollTo(0,0)}
 function openCourse(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");page="cours";cur=id;go();scrollTo(0,0);history.replaceState(null,"","#cours="+id)}
 function copyLink(id){try{const u=location.origin+location.pathname+"#cours="+id;history.replaceState(null,"","#cours="+id);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>msg("Lien du cours copié : "+u,1),()=>prompt("Lien du cours :",u))}catch(e){prompt("Lien du cours",location.href)}}
@@ -392,6 +435,34 @@ function exFor(id){$("nav").classList.remove("open");$("scrim").classList.remove
 if(typeof addEventListener=="function")addEventListener("scroll",()=>{const r=$("rp");if(!r)return;if(page=="cours"&&cur){const h=document.documentElement.scrollHeight-innerHeight;r.style.width=(h>0?Math.min(100,100*scrollY/h):0)+"%"}else r.style.width="0"});
 async function go(){menu();const v=$("v");
  try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll();if(page=="eleves"){try{EVAL.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="bacblanc"){try{BB.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="simulateur"){try{QCM.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
+
+/* Diagnostic de la base Supabase, affiché dans « Outils hors ligne » :
+   dit si la base répond, quelles tables existent, et quoi faire sinon. */
+async function vueDiagBase(){
+ let etat="inconnu",detail="",presentes=[];
+ const TABLES=["profiles","courses","exercises","exercise_results","assignments","submissions","grades","corrections","classes","class_members","annales"];
+ for(const tb of TABLES){
+  try{const r=await sb.from(tb).select("*").limit(1);
+   if(!r||!r.error)presentes.push(tb);
+   else if(/relation|does not exist|schema cache|permission|denied|row-level/i.test(r.error.message||"")){detail=r.error.message||"";}
+  }catch(e){detail=e.message||String(e)}
+ }
+ if(presentes.length)etat="ok";
+ else if(detail)etat=/permission|denied|row-level/i.test(detail)?"droits":"tables";
+ else etat=DB_OK===false?"injoignable":"inconnu";
+ const couleur=etat==="ok"?"var(--ok)":etat==="injoignable"?"var(--ko)":"#d99a00";
+ const titres={ok:"Base connectée",tables:"Base joignable, tables manquantes",droits:"Tables présentes, accès refusé par les règles (RLS)",injoignable:"Base injoignable",inconnu:"État de la base inconnu"};
+ const manquantes=TABLES.filter(x=>!presentes.includes(x));
+ return `<div class="card" style="border-left:5px solid ${couleur}">
+  <h3 style="margin:.1em 0">🗄️ Base de données : ${titres[etat]}</h3>
+  <p class="mu" style="margin:.2em 0">${presentes.length} table(s) sur ${TABLES.length} accessible(s) · projet <code>bneybxldvafdjpbpbgxt</code>${detail?` · <code>${esc(String(detail).slice(0,140))}</code>`:""}</p>
+  ${presentes.length?`<p class="mu"><small>Accessibles : ${presentes.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</small></p>`:""}
+  ${manquantes.length?`<p class="mu"><small>Manquantes ou non lisibles : ${manquantes.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</small></p>`:""}
+  ${etat!=="ok"?`<div class="retenir" style="margin:.6em 0"><b>À faire une fois</b> : ouvrez votre projet Supabase → <b>SQL Editor</b> → <b>New query</b>, collez le contenu du fichier <code>supabase/schema.sql</code> du dépôt, puis <b>Run</b>. Il crée les tables manquantes, les règles d'accès et le profil automatique des comptes (script sans risque : il peut être relancé).</div>`:""}
+  <div><button class="sec" onclick="retesterBase()">↻ Tester à nouveau</button> <a class="btn sec" href="supabase/schema.sql" target="_blank" rel="noopener" style="text-decoration:none">📄 Voir le script SQL</a></div>
+ </div>`;
+}
+async function retesterBase(){await testerBase();msg("Test terminé : "+ (DB_OK===true?"base connectée":DB_OK==="schema"?"tables manquantes — voir le script SQL":"base injoignable"),DB_OK===true?1:0);go()}
 
 const VIEW={
 accueil:async()=>{const safe=p=>Promise.resolve(p).catch(()=>({data:[]}));const [c,a,e]=await Promise.all([safe(sb.from("courses").select("id,title,level,summary,chapter_order").eq("published",true).order("chapter_order")),safe(sb.from("assignments").select("id").eq("kind","sujet_bac").eq("published",true)),me?safe(sb.from("exercises").select("id").eq("published",true)):Promise.resolve({data:null})]);
@@ -486,7 +557,8 @@ outils:async()=>{const SB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.
  const F=[["libs/supabase.js",SB,"Base de données"],["libs/pyodide/pyodide.js",PYCDN+"pyodide.js","Python"],["libs/pyodide/pyodide.asm.js",PYCDN+"pyodide.asm.js","Python"],["libs/pyodide/pyodide.asm.wasm",PYCDN+"pyodide.asm.wasm","Python"],["libs/pyodide/python_stdlib.zip",PYCDN+"python_stdlib.zip","Python"],["libs/pyodide/pyodide-lock.json",PYCDN+"pyodide-lock.json","Python"],["libs/sqljs/sql-wasm.js",SQ+"sql-wasm.js","SQL"],["libs/sqljs/sql-wasm.wasm",SQ+"sql-wasm.wasm","SQL"],["libs/jspdf/jspdf.umd.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js","Export PDF"]];
  const R=await Promise.all(F.map(async f=>{try{const r=await fetch(new URL(f[0],location.href).href,{method:"HEAD",cache:"no-store"}),ct=r.headers.get("content-type")||"",n=+r.headers.get("content-length")||0;return r.ok&&!ct.includes("text/html")&&(n===0||n>500)}catch(e){return false}}));
  const gr=g=>F.every((f,i)=>f[2]!=g||R[i]),cards=["Base de données","Python","SQL","Export PDF"].map(g=>`<div class="card kpi"><span class="stat">${gr(g)?"✔":"⚠"}</span><b>${g}</b><br><span>${gr(g)?"hébergé sur votre site":"utilise un serveur extérieur"}</span></div>`).join("");
- return `<h2>Outils hors ligne</h2><p class="mu">Python, SQL et la connexion à la base se chargent par défaut depuis des serveurs extérieurs. En déposant ces fichiers dans le dossier <code>libs</code> de votre site, ils sont servis par votre propre site : plus rapide, et indépendant d’Internet extérieur et des filtres de l’établissement. Tant qu’un fichier manque, le site utilise le serveur extérieur.</p>
+ const diag=await vueDiagBase();
+ return `<h2>Outils hors ligne</h2>`+diag+`<p class="mu">Python, SQL et la connexion à la base se chargent par défaut depuis des serveurs extérieurs. En déposant ces fichiers dans le dossier <code>libs</code> de votre site, ils sont servis par votre propre site : plus rapide, et indépendant d’Internet extérieur et des filtres de l’établissement. Tant qu’un fichier manque, le site utilise le serveur extérieur.</p>
 <div class="row3">${cards}</div>
 <div class="card" style="overflow-x:auto"><table><tr><th>État</th><th>Outil</th><th>À placer ici dans votre dépôt</th><th>Télécharger depuis</th></tr>${F.map((f,i)=>`<tr><td class="${R[i]?"ok":"ko"}">${R[i]?"✔ présent":"✘ absent"}</td><td>${f[2]}</td><td><code>${f[0]}</code></td><td><a href="${f[1]}" target="_blank" rel="noopener">lien</a></td></tr>`).join("")}</table></div>
 <h3>Comment faire</h3><ol><li>Sur votre ordinateur, lancez le script <code>telecharger_outils.py</code> (double-clic ou <code>python telecharger_outils.py</code>) : il crée un dossier <code>libs</code> avec les fichiers ci-dessus (le dernier, jsPDF, sert à l'export PDF du simulateur d'examen).</li><li>Sur GitHub, dans votre dépôt, cliquez sur <b>Add file → Upload files</b> et glissez-y le dossier <code>libs</code> en entier, puis <b>Commit changes</b>.</li><li>Attendez 1 à 2 minutes, puis revenez sur cette page et rechargez-la (Ctrl+F5) : tous les états doivent passer à ✔.</li></ol>
