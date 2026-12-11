@@ -7,8 +7,16 @@ Cours, exercices et corrigés pour la spécialité **NSI** (Première et Termina
 - **Cours** : chapitres publiés depuis Supabase, avec code, schémas SVG et fiches de révision.
 - **Sujets & corrigés** : trois onglets
   - *Exercices corrigés par thème* : sujets de type bac publiés par l'enseignant (et, à défaut, les exercices express) filtrables par thème, niveau et mot-clé ;
-  - *Annales officielles* : 21 épreuves intégrées (bac 2026 via Math93, bac 2023 via NSI Meyroneinc) + les épreuves de la base, filtres session / centre / thème / recherche, liens vers les PDF officiels et les corrigés ;
-  - *Ressources partenaires* : ToutMonExam, Math93, NSI Meyroneinc, Cours-NSI (forge Éducation nationale) et tableaux récapitulatifs des sujets 2023 et 2026.
+  - *Annales officielles* : **82 épreuves écrites de 2021 à 2026, dont 70 avec au moins un corrigé**, filtrables par session, centre, notion et recherche, avec liens vers les PDF officiels et les corrigés ;
+  - *Ressources partenaires* : Pixees (corrigés de David Roche), Éduscol, Math93, kxs.fr, ToutMonExam, NSI Meyroneinc, Cours-NSI, e-nsi, Forum NSI — puis le catalogue complet par session (6 tableaux).
+
+Le catalogue est généré dans `data/annales.js` par `tools/build-annales.py` (sources : Math93 2021-2026, NSI Meyroneinc 2023, Pixees, kxs.fr, Éduscol, Mydatalogger, F. Nativel). Pour l'enrichir, modifier `SUJETS` dans le script puis relancer :
+
+```bash
+python3 tools/build-annales.py
+```
+
+Vérifications : `node tests/check.js` (13 pages, 3 onglets, filtres, score de l'entraînement, liens).
 - **Entraînement express** : 16 exercices de type bac (SQL, Python, structures, arbres, graphes, réseaux, algorithmique, POO, bases de données, architecture) corrigés immédiatement, sans inscription, avec score conservé dans le navigateur.
 - **Exercices interactifs** (après connexion), **progression**, **devoirs et notes**, **suivi des élèves** et **administration** pour l'enseignant.
 

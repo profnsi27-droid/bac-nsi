@@ -7,6 +7,8 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+// data/annales.js est chargé comme script externe : on l'injecte en tête
+const annales = fs.readFileSync(path.join(root, "data", "annales.js"), "utf8");
 
 const els = {};
 const mkEl = (id) =>
@@ -41,7 +43,7 @@ const ctx = {
 ctx.window = ctx;
 ctx.mkEl = mkEl;
 vm.createContext(ctx);
-vm.runInContext(scripts.join("\n;\n"), ctx, { filename: "app.js" });
+vm.runInContext(annales + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
 
 const results = [];
 const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra });
