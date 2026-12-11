@@ -11,6 +11,8 @@
 <script src="data/annales.js"></script>
 <script src="data/cours.js"></script>
 <script src="data/devoirs.js"></script>
+<script src="data/qcm.js"></script>
+<script src="simulateur.js"></script>
 <script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
 <style>
 :root{--bg:#f4f8fd;--card:#fff;--tx:#0f2342;--mu:#5a6b85;--pr:#0b2e66;--ac:#2f8be6;--soft:#e3f0fd;--bd:#d6e2f2;--ok:#1a8f4b;--ko:#c93a3a}
@@ -52,6 +54,50 @@ pre.code code{font:inherit}
 .cours article figcaption{font-size:13px;color:var(--mu);margin-top:4px}
 @media print{.cours article pre.code{background:#f4f4f4;color:#111;border-color:#ccc}.cours details{display:block}}
 .devs details.card.dev{margin-bottom:10px}
+/* ---- Simulateur d'examen (Première NSI) : styles limités à #sim ---- */
+.simkpi{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:14px}
+.simkpi .kpi .stat{font-size:26px}
+.simgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+.simgrid .card h3{margin-top:0}
+.simrow{display:flex;gap:10px;flex-wrap:wrap}
+.simrow label{flex:1;min-width:140px;font-size:14px;font-weight:600;color:var(--mu);display:block}
+.simrow input{margin-top:4px}
+#sim .req{color:var(--ko)}
+#sim .simcheck{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mu);margin:2px 0 10px}
+#sim .simcheck input{width:auto;margin:0}
+#sim .card{padding:16px 18px}
+#sim .simhead{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--bd);border-left:5px solid var(--ac);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+#sim .simtimer{font:700 22px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--pr);background:var(--soft);border-radius:8px;padding:8px 12px;min-width:112px;text-align:center}
+#sim .simtimer.warn{background:var(--ko);color:#fff;animation:simpulse 1s infinite}
+@keyframes simpulse{50%{opacity:.72}}
+#sim .simbar{position:relative;height:26px;background:var(--soft);border-radius:14px;overflow:hidden;margin:8px 0 14px}
+#sim .simbar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--pr));transition:width .3s}
+#sim .simbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:var(--tx)}
+#sim .simbar.mini{height:10px;margin:0;min-width:90px}
+#sim .module-badge{display:inline-block;background:var(--soft);color:var(--pr);border:1px solid var(--bd);border-radius:20px;padding:3px 12px;font-size:12.5px;font-weight:700;margin-bottom:10px}
+#sim .simq-t{font-size:19px;line-height:1.45;margin:0 0 14px;color:var(--tx)}
+#sim .simchoices{display:flex;flex-direction:column;gap:8px}
+#sim .simchoice{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--bd);border-radius:10px;padding:11px 14px;cursor:pointer;transition:border-color .15s,background .15s}
+#sim .simchoice:hover{border-color:var(--ac);background:var(--soft)}
+#sim .simchoice input{width:auto;margin:3px 0 0;accent-color:var(--ac)}
+#sim .simchoice.sel{border-color:var(--ac);background:var(--soft)}
+#sim .simchoice.bon{border-color:var(--ok);background:var(--soft)}
+#sim .simchoice.faux{border-color:var(--ko)}
+#sim .simfb{margin:12px 0 0;font-weight:700}
+#sim .simnav{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:14px 0 0}
+#sim .simscore{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#sim .simcircle{width:132px;height:132px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;flex:none;box-shadow:0 0 0 8px var(--soft)}
+#sim .simcircle span{font-size:40px;font-weight:800;line-height:1}
+#sim .simcircle small{font-size:15px;opacity:.9}
+#sim .simcircle.good{background:var(--ok)}#sim .simcircle.bad{background:var(--ko)}
+#sim .simcorr{padding-left:1.3em;margin:8px 0 0}
+#sim .simcorr li{margin:.6em 0;padding-left:.3em}
+#sim .simcorr li.ok{border-left:4px solid var(--ok);padding-left:10px}
+#sim .simcorr li.ko{border-left:4px solid var(--ko);padding-left:10px}
+#sim .simcorr p{margin:.2em 0}
+.simmodal{display:none;position:fixed;inset:0;z-index:60;background:rgba(4,14,30,.72);align-items:center;justify-content:center;padding:16px}
+.simmodal .card{max-width:460px;text-align:center}
+@media print{#sim .simnav,#sim .simchoice input,.simmodal{display:none!important}#sim .simchoice{border-color:#bbb}}
 .pn{display:flex;justify-content:space-between;gap:10px;margin-top:30px;flex-wrap:wrap}
 .card.src{border-left:5px solid var(--ac)}.card.src ul{margin:.3em 0 .5em;padding-left:1.2em}.card.src a{color:var(--ac)}
 .devs details.card.dev summary{list-style:none;cursor:pointer}.devs details.card.dev summary::-webkit-details-marker{display:none}
@@ -224,14 +270,14 @@ const chk=async(p,m)=>{const {error}=await p;if(error)msg(error.message);else if
 
 /* Lien direct vers un cours : #cours=identifiant (partageable, utilisé par les QR codes) */
 const deepCours=()=>{const m=/^#cours=([\w-]+)$/.exec(location.hash||"");if(m&&COURS_SEED.some(c=>c.id===m[1])){cur=m[1];page="cours"}else cur=null};
-const boot=async()=>{deepCours();try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
+const boot=async()=>{deepCours();if(location.hash==="#simulateur"){page="simulateur";cur=null;scrollTo(0,0)}try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
 if(typeof addEventListener=="function")addEventListener("hashchange",()=>{if(/^#cours=/.test(location.hash)){deepCours();go();scrollTo(0,0)}});
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else setTimeout(boot,0);
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(async()=>{me=s?.user||null;prof=null;
  if(me){const {data}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=data}go()},0)});
 
 function menu(){const sec=x=>`<div class="nav-sec">${x}</div>`,it=(p,l)=>`<a class="${p==page?"on":""}" onclick="nav('${p}')">${l}</a>`;
- let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+sec("Apprendre")+it("accueil","🏠 Accueil")+it("cours","📚 Cours")+it("entrainement","⚡ Entraînement express")+it("devoirs","📝 Devoirs et notes")+sec("Bac")+it("sujets","📝 Sujets & corrigés");
+ let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+sec("Apprendre")+it("accueil","🏠 Accueil")+it("cours","📚 Cours")+it("entrainement","⚡ Entraînement express")+it("simulateur","🎓 Simulateur d'examen")+it("devoirs","📝 Devoirs et notes")+sec("Bac")+it("sujets","📝 Sujets & corrigés");
  if(me)h+=sec("Mon espace")+it("exercices","🧩 Exercices")+(T()?"":it("progres","📈 Ma progression"))+it("devoirs","📝 Devoirs et notes");
  if(T())h+=sec("Enseignant")+it("suivi","📈 Suivi des élèves")+it("admin","⚙️ Administration")+it("exadmin","🛠️ Gérer les exercices")+it("annadmin","🏛️ Gérer les annales")+it("outils","🔧 Outils hors ligne");
  h+=`<a onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">🌗 Clair / sombre</a>`+(me?it("out","🚪 Déconnexion"):it("login","🔐 Connexion"))+(me?`<div class="who">👤 ${esc(prof?.full_name||me.email||"")}<small>${T()?"Enseignant":"Élève"}</small></div>`:"");
@@ -244,26 +290,26 @@ function goLevel(l){lvc=l;nav("cours")}
 function exFor(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");exc=id;kx="Tous";page="exercices";cur=null;go();scrollTo(0,0)}
 if(typeof addEventListener=="function")addEventListener("scroll",()=>{const r=$("rp");if(!r)return;if(page=="cours"&&cur){const h=document.documentElement.scrollHeight-innerHeight;r.style.width=(h>0?Math.min(100,100*scrollY/h):0)+"%"}else r.style.width="0"});
 async function go(){menu();const v=$("v");
- try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
+ try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll();if(page=="simulateur")try{QCM.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
 
 const VIEW={
 accueil:async()=>{const safe=p=>Promise.resolve(p).catch(()=>({data:[]}));const [c,a,e]=await Promise.all([safe(sb.from("courses").select("id,title,level,summary,chapter_order").eq("published",true).order("chapter_order")),safe(sb.from("assignments").select("id").eq("kind","sujet_bac").eq("published",true)),me?safe(sb.from("exercises").select("id").eq("published",true)):Promise.resolve({data:null})]);
  const cs0=c.data||[],cs=cs0.length?cs0:COURS_SEED,nc=cs.length,ns=(a.data||[]).length+BUILTIN_ANNALES.length,ne=e.data?e.data.length:null;
  /* sujets récents : sessions les plus récentes, en privilégiant ceux qui ont un corrigé */
  const recent=[...BUILTIN_ANNALES].sort((x,y)=>((y.annee_bac-x.annee_bac)||((y.corrections||[]).length-(x.corrections||[]).length)||String(y.date_epreuve||"").localeCompare(String(x.date_epreuve||"")))).slice(0,6);
- return `<section class="hero"><div class="hero-grid"><div><h1>Réussir la spécialité NSI,<br>de la Première au bac</h1><p>Des cours clairs, des exercices interactifs corrigés tout de suite, des sujets de bac avec corrigés détaillés, et un suivi pour avancer à votre rythme.</p><div class="hero-cta"><a class="btn w" onclick="nav('cours')">📚 Commencer par les cours</a><a class="btn g" onclick="nav('sujets')">📝 Sujets de bac</a><a class="btn g" onclick="nav('entrainement')">⚡ Entraînement express</a></div><div class="hero-chips">${["SQL","Python","Piles & files","Arbres","Graphes","Réseaux","Récursivité","POO","Dynamique","Sécurité"].map(x=>`<span>${x}</span>`).join("")}</div></div><div class="hero-code"><pre>def parcours(g, s):
+ return `<section class="hero"><div class="hero-grid"><div><h1>Réussir la spécialité NSI,<br>de la Première au bac</h1><p>Des cours clairs, des exercices interactifs corrigés tout de suite, un simulateur d'examen pour la Première, des sujets de bac avec corrigés détaillés, et un suivi pour avancer à votre rythme.</p><div class="hero-cta"><a class="btn w" onclick="nav('cours')">📚 Commencer par les cours</a><a class="btn g" onclick="nav('sujets')">📝 Sujets de bac</a><a class="btn g" onclick="nav('entrainement')">⚡ Entraînement express</a><a class="btn g" onclick="nav('simulateur')">🎓 Simulateur (Première)</a></div><div class="hero-chips">${["SQL","Python","Piles & files","Arbres","Graphes","Réseaux","Récursivité","POO","Dynamique","Sécurité"].map(x=>`<span>${x}</span>`).join("")}</div></div><div class="hero-code"><pre>def parcours(g, s):
     vus, file = [], [s]
     while file:
         u = file.pop(0)
         vus.append(u)
         file += g[u]
     return vus</pre><small>Parcours en largeur — un classique du bac</small></div></div></section>
- <div class="kpis"><div class="card kpi"><span class="stat">${nc}</span><span>chapitres de cours</span></div><div class="card kpi"><span class="stat">${BUILTIN_ANNALES.length}</span><span>épreuves écrites 2021 → 2026<br><small>${BUILTIN_ANNALES.filter(x=>(x.corrections||[]).length).length} avec corrigés</small></span></div><div class="card kpi"><span class="stat">${ne===null?"🧩":ne}</span><span>${ne===null?"exercices interactifs (après connexion)":"exercices interactifs"}</span></div><div class="card kpi"><span class="stat">${EXOS.length}</span><span>exercices express sans inscription</span></div><div class="card kpi"><span class="stat">${DEVOIRS.length}</span><span>devoirs avec sujet et corrigé</span></div></div>
+ <div class="kpis"><div class="card kpi"><span class="stat">${nc}</span><span>chapitres de cours</span></div><div class="card kpi"><span class="stat">${BUILTIN_ANNALES.length}</span><span>épreuves écrites 2021 → 2026<br><small>${BUILTIN_ANNALES.filter(x=>(x.corrections||[]).length).length} avec corrigés</small></span></div><div class="card kpi"><span class="stat">${ne===null?"🧩":ne}</span><span>${ne===null?"exercices interactifs (après connexion)":"exercices interactifs"}</span></div><div class="card kpi"><span class="stat">${EXOS.length}</span><span>exercices express sans inscription</span></div><div class="card kpi"><span class="stat">${DEVOIRS.length}</span><span>devoirs avec sujet et corrigé</span></div><div class="card kpi"><span class="stat">${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length}</span><span>questions du simulateur d'examen</span></div></div>
  <div class="sec-t"><h3>📝 Sujets & corrigés du bac</h3><a class="mu" style="cursor:pointer" onclick="nav('sujets')">Tout voir →</a></div>
  <div class="lvl"><div class="card" onclick="sjTab='an';nav('sujets')"><span class="tag">Annales officielles</span><h3>🏛️ Sujets par session</h3><p>PDF officiels par année et par centre, avec corrigés et thèmes des exercices (2023 et 2026 intégrés).</p></div><div class="card" onclick="sjTab='ex';nav('sujets')"><span class="tag">Par thème</span><h3>🧠 Exercices corrigés</h3><p>Exercices de type bac classés par thème : SQL, Python, graphes, arbres, réseaux, récursivité…</p></div><div class="card" onclick="sjTab='res';nav('sujets')"><span class="tag">Partenaires</span><h3>🔗 Ressources externes</h3><p>ToutMonExam, Math93, NSI Meyroneinc et Cours-NSI : les meilleures bibliothèques de sujets et corrigés.</p></div></div>
  <div class="sec-t"><h3>🆕 Sujets récents</h3><a class="mu" style="cursor:pointer" onclick="sjTab='an';nav('sujets')">Toutes les annales →</a></div>
  <div class="grid">${recent.map(x=>`<div class="card ann"><div class="ann-top"><span class="tag">${esc(x.centre)}</span><span class="src-badge">${esc(x.src)}</span>${(x.corrections||[]).length?`<span class="cor-badge">✅ Corrigé</span>`:""}</div><b>Bac ${esc(x.annee_bac)} — ${esc(x.variante||"")}</b><small class="mu">${esc(String(x.contenu||"").split(" | ").slice(0,2).join(" · "))}…</small><div class="links">${x.sujet_url?lk(x.sujet_url,"📄 Sujet"):""}${(x.corrections||[]).map(cc=>lk(cc.u,"✅ Corrigé","cor")).join("")}</div></div>`).join("")}</div>
- ${DEVOIRS.length?`<div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
+ ${DEVOIRS.length?`<div class="sec-t"><h3>🎓 Simulateur d'examen (Première)</h3><a class="mu" style="cursor:pointer" onclick="nav('simulateur')">Ouvrir le simulateur →</a></div><div class="card" style="border-left:5px solid var(--ac)"><b>Examen blanc de 2 h, noté sur 20</b><p class="mu" style="margin:.3em 0">42 questions à choix unique tirées dans une banque de ${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length} questions couvrant les 7 modules de Première : note, détail par module, correction détaillée et export PDF. Entraînement libre par module disponible sans chronomètre.</p><button onclick="nav('simulateur')">Commencer l'examen</button></div><div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
  <div class="sec-t"><h3>Comment ça marche ?</h3></div>
  <div class="steps"><div class="card"><div class="ic">📖</div><b>1. Comprendre</b><p>Lisez le cours : définitions, exemples et erreurs fréquentes, avec le code mis en forme.</p></div><div class="card"><div class="ic">🧩</div><b>2. S'entraîner</b><p>Exercices interactifs : Python, SQL, algorithmes à compléter, piles, arbres et graphes à manipuler. Correction immédiate.</p></div><div class="card"><div class="ic">🎯</div><b>3. Se tester</b><p>Sujets de bac corrigés par thème, annales officielles par session, puis devoirs à rendre en ligne et suivi de votre progression.</p></div></div>
  ${nc?`<div class="sec-t"><h3>Les cours</h3><a class="mu" style="cursor:pointer" onclick="nav('cours')">Tout voir →</a></div><div class="grid">${cs.slice(0,6).map((x,k)=>`<div class="card cc" onclick="openCourse('${x.id}')"><span class="n">Chapitre ${k+1}</span><b>${esc(x.title)}</b><small>${esc(x.summary||"")}</small><br><span class="tag">${LV[x.level]}</span></div>`).join("")}</div>`:""}`},login:async()=>`<div class="auth"><h2>Bienvenue 👋</h2><p class="mu">Connectez-vous pour faire les exercices, suivre votre progression et rendre vos devoirs.</p><div class="card"><label>Nom complet (à renseigner pour créer un compte)</label><input id="nm"><label>Email</label><input id="em" type="email"><label>Mot de passe (8 caractères min.)</label><input id="pw" type="password">
@@ -305,6 +351,7 @@ devoirs:async()=>{
   <textarea id="r${x.id}" rows="3" placeholder="Vos réponses…">${esc(su?.answers?.text||"")}</textarea><input type="file" id="f${x.id}" accept=".pdf,.py"><button onclick="rendre('${x.id}')">Déposer</button></div>`}).join(""):"";
  const tbl=`<h3>Mes notes</h3>`+(got.length?`<div class="card"><table class="tb"><tr><th>Devoir</th><th>Note</th><th>Commentaire</th></tr>${got.map(g=>`<tr><td>${esc(g.t)}</td><td><b>${g.n}</b></td><td>${esc(g.c)}</td></tr>`).join("")}</table></div>`:`<p class="mu">Aucune note publiée pour le moment.</p>`);
  return head+mine+body+notes+tbl},
+simulateur:vueSimulateur,
 sujets:async()=>{if(sjTab=="an")return sjHead()+await annalesHtml();if(sjTab=="res")return sjHead()+ressourcesHtml();const [a,c]=await Promise.all([sb.from("assignments").select("id,title,statement,grading_scheme,level").eq("kind","sujet_bac").eq("published",true).order("title"),sb.from("corrections").select("*")]);if(a.error)throw a.error;
  SUJ=a.data.map(x=>{const m=x.title.match(/^\[([^\]]+)\]\s*(.*)$/);return {...x,th:m?m[1]:"Autres",ti:m?m[2]:x.title,pts:(x.grading_scheme||[]).reduce((s,q)=>s+q.pts,0),co:(c.data||[]).find(y=>y.assignment_id==x.id)}});
  TH=["Tous",...new Set((SUJ.length?SUJ:EXOS).map(x=>x.th))];if(!TH.includes(thm))thm="Tous";
@@ -333,13 +380,13 @@ suivi:async()=>{const [ex,pr,cl,mb,co]=await Promise.all([sb.from("exercises").s
 <h3>Exercices : du plus difficile au plus facile</h3><div class="card" style="overflow-x:auto"><table><tr><th>Exercice</th><th>Type</th><th>Ont tenté</th><th>Ont réussi</th><th>Taux</th><th>Essais moyens</th></tr>${diff.map(d=>`<tr><td>${esc(d.x.title)}</td><td>${KL[d.x.kind]||d.x.kind}</td><td>${d.t}</td><td>${d.ok}</td><td>${d.t?Math.round(100*d.ok/d.t)+" %":"—"}</td><td>${d.t?(d.att/d.t).toFixed(1):"—"}</td></tr>`).join("")}</table></div>
 <p><small>Le taux est calculé parmi les élèves qui ont tenté l’exercice. Ces résultats sont déclarés par le navigateur de l’élève : ils servent au suivi de l’entraînement, pas à la notation.</small></p>`},
 outils:async()=>{const SB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js",SQ="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/";
- const F=[["libs/supabase.js",SB,"Base de données"],["libs/pyodide/pyodide.js",PYCDN+"pyodide.js","Python"],["libs/pyodide/pyodide.asm.js",PYCDN+"pyodide.asm.js","Python"],["libs/pyodide/pyodide.asm.wasm",PYCDN+"pyodide.asm.wasm","Python"],["libs/pyodide/python_stdlib.zip",PYCDN+"python_stdlib.zip","Python"],["libs/pyodide/pyodide-lock.json",PYCDN+"pyodide-lock.json","Python"],["libs/sqljs/sql-wasm.js",SQ+"sql-wasm.js","SQL"],["libs/sqljs/sql-wasm.wasm",SQ+"sql-wasm.wasm","SQL"]];
+ const F=[["libs/supabase.js",SB,"Base de données"],["libs/pyodide/pyodide.js",PYCDN+"pyodide.js","Python"],["libs/pyodide/pyodide.asm.js",PYCDN+"pyodide.asm.js","Python"],["libs/pyodide/pyodide.asm.wasm",PYCDN+"pyodide.asm.wasm","Python"],["libs/pyodide/python_stdlib.zip",PYCDN+"python_stdlib.zip","Python"],["libs/pyodide/pyodide-lock.json",PYCDN+"pyodide-lock.json","Python"],["libs/sqljs/sql-wasm.js",SQ+"sql-wasm.js","SQL"],["libs/sqljs/sql-wasm.wasm",SQ+"sql-wasm.wasm","SQL"],["libs/jspdf/jspdf.umd.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js","Export PDF"]];
  const R=await Promise.all(F.map(async f=>{try{const r=await fetch(new URL(f[0],location.href).href,{method:"HEAD",cache:"no-store"}),ct=r.headers.get("content-type")||"",n=+r.headers.get("content-length")||0;return r.ok&&!ct.includes("text/html")&&(n===0||n>500)}catch(e){return false}}));
- const gr=g=>F.every((f,i)=>f[2]!=g||R[i]),cards=["Base de données","Python","SQL"].map(g=>`<div class="card kpi"><span class="stat">${gr(g)?"✔":"⚠"}</span><b>${g}</b><br><span>${gr(g)?"hébergé sur votre site":"utilise un serveur extérieur"}</span></div>`).join("");
+ const gr=g=>F.every((f,i)=>f[2]!=g||R[i]),cards=["Base de données","Python","SQL","Export PDF"].map(g=>`<div class="card kpi"><span class="stat">${gr(g)?"✔":"⚠"}</span><b>${g}</b><br><span>${gr(g)?"hébergé sur votre site":"utilise un serveur extérieur"}</span></div>`).join("");
  return `<h2>Outils hors ligne</h2><p class="mu">Python, SQL et la connexion à la base se chargent par défaut depuis des serveurs extérieurs. En déposant ces fichiers dans le dossier <code>libs</code> de votre site, ils sont servis par votre propre site : plus rapide, et indépendant d’Internet extérieur et des filtres de l’établissement. Tant qu’un fichier manque, le site utilise le serveur extérieur.</p>
 <div class="row3">${cards}</div>
 <div class="card" style="overflow-x:auto"><table><tr><th>État</th><th>Outil</th><th>À placer ici dans votre dépôt</th><th>Télécharger depuis</th></tr>${F.map((f,i)=>`<tr><td class="${R[i]?"ok":"ko"}">${R[i]?"✔ présent":"✘ absent"}</td><td>${f[2]}</td><td><code>${f[0]}</code></td><td><a href="${f[1]}" target="_blank" rel="noopener">lien</a></td></tr>`).join("")}</table></div>
-<h3>Comment faire</h3><ol><li>Sur votre ordinateur, lancez le script <code>telecharger_outils.py</code> (double-clic ou <code>python telecharger_outils.py</code>) : il crée un dossier <code>libs</code> avec les 8 fichiers.</li><li>Sur GitHub, dans votre dépôt, cliquez sur <b>Add file → Upload files</b> et glissez-y le dossier <code>libs</code> en entier, puis <b>Commit changes</b>.</li><li>Attendez 1 à 2 minutes, puis revenez sur cette page et rechargez-la (Ctrl+F5) : tous les états doivent passer à ✔.</li></ol>
+<h3>Comment faire</h3><ol><li>Sur votre ordinateur, lancez le script <code>telecharger_outils.py</code> (double-clic ou <code>python telecharger_outils.py</code>) : il crée un dossier <code>libs</code> avec les fichiers ci-dessus (le dernier, jsPDF, sert à l'export PDF du simulateur d'examen).</li><li>Sur GitHub, dans votre dépôt, cliquez sur <b>Add file → Upload files</b> et glissez-y le dossier <code>libs</code> en entier, puis <b>Commit changes</b>.</li><li>Attendez 1 à 2 minutes, puis revenez sur cette page et rechargez-la (Ctrl+F5) : tous les états doivent passer à ✔.</li></ol>
 <p class="mu"><small>Sans le script, vous pouvez aussi enregistrer chaque fichier du tableau (clic droit sur le lien, « Enregistrer le lien sous ») et respecter les dossiers indiqués. Poids total : environ 15 Mo.</small></p>`},
 annadmin:async()=>{const {data,error}=await sb.from("annales").select("*").order("annee_bac",{ascending:false}).order("date_epreuve",{ascending:false,nullsFirst:false}).order("centre");if(error)throw error;
  const form=x=>{const i=x?.id||"new",cs=(x?.corrections||[]).map(c=>c.l+" | "+c.u).join("\n");
