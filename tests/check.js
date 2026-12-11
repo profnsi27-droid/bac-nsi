@@ -14,6 +14,9 @@ const devoirs = fs.readFileSync(path.join(root, "data", "devoirs.js"), "utf8");
 const qcm = fs.readFileSync(path.join(root, "data", "qcm.js"), "utf8");
 // le simulateur est chargé comme script externe lui aussi
 const simulateur = fs.readFileSync(path.join(root, "simulateur.js"), "utf8");
+// bac blanc : données + moteur de correction automatique
+const bacblanc = fs.readFileSync(path.join(root, "data", "bacblanc.js"), "utf8");
+const corrige = fs.readFileSync(path.join(root, "corrige.js"), "utf8");
 
 const els = {};
 const mkEl = (id) =>
@@ -21,6 +24,7 @@ const mkEl = (id) =>
   (els[id] = {
     id, innerHTML: "", textContent: "", value: "", checked: false, files: [],
     style: {}, classList: { toggle() {}, remove() {}, add() {}, contains: () => false },
+    querySelectorAll: () => [], querySelector: () => null, dataset: {}, focus() {},
   });
 
 // Base simulée : tableaux vides, erreurs nulles.
@@ -40,7 +44,7 @@ const client = {
 };
 const ctx = {
   console, process, URL, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, Intl,
-  alert() {}, scrollTo() {}, addEventListener() {}, localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = v; }, removeItem(k) { delete this._d[k]; } },
+  alert() {}, confirm: () => true, scrollTo() {}, addEventListener() {}, localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = v; }, removeItem(k) { delete this._d[k]; } },
   location: { href: "http://localhost/" },
   document: { getElementById: mkEl, documentElement: { dataset: {} }, write() {}, createElement: () => ({ click() {}, style: {}, setAttribute() {} }), addEventListener() {}, readyState: "complete" },
   supabase: { createClient: () => client },
@@ -48,7 +52,7 @@ const ctx = {
 ctx.window = ctx;
 ctx.mkEl = mkEl;
 vm.createContext(ctx);
-vm.runInContext([annales, cours, devoirs, qcm, simulateur].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
+vm.runInContext([annales, cours, devoirs, qcm, simulateur, bacblanc, corrige].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
 
 const results = [];
 const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra });
@@ -120,6 +124,41 @@ const code = `
     return qs;
   })();
   bilan.forEach(([ok, nom]) => __res("simulateur " + nom, ok));
+  // bac blanc : sujet, correction automatique, corrigé
+  page = "bacblanc"; cur = null; await go();
+  const bbSujet = G("bb").innerHTML;
+  __res("bac blanc sujet", bbSujet.split('class="card bb-q').length - 1 === BB.questions.length && /Corriger ma copie/.test(bbSujet),
+    (bbSujet.split('class="card bb-q').length - 1) + " questions");
+  const bq = BB.questions;
+  const rep = {};
+  bq.forEach(q => { rep[q.id] = q.answer; });            // copie parfaite
+  const R1 = BB.evaluer(rep);
+  __res("bac blanc copie parfaite", R1.note20 === 20, R1.note20 + "/20 (" + R1.brut + "/" + R1.max + ")");
+  __res("bac blanc copie vide", BB.evaluer({}).note20 === 0);
+  // une réponse qui ne cite qu'un mot courant ne doit pas être notée juste
+  const d2 = BB.evaluer({ ...rep, e1q2: "bloqué" }).details.find(d => d.q.id === "e1q2");
+  __res("bac blanc réponse faible", d2.r.score <= 0.5, d2.r.score + "/" + d2.q.points + " pour « bloqué »");
+  // casse, accents et exposants : « O(N2) » doit être reconnu
+  const d3 = BB.evaluer({ ...rep, e2q4: "le cout est O(N2), quadratique" }).details.find(d => d.q.id === "e2q4");
+  __res("bac blanc normalisation", d3.r.statut === "correct", d3.r.trouves.join(" "));
+  // réponses courtes : la bonne valeur reste reconnue
+  const R4 = BB.evaluer({ ...rep, e3q9: "1000", e3q12: "2" });
+  __res("bac blanc réponses courtes", ["e3q9", "e3q12"].every(id => R4.details.find(d => d.q.id === id).r.statut === "correct"));
+  // réponses partielles comptées comme telles
+  const R5 = BB.evaluer({ ...rep, e1q6: "l'intégration et la consommation" });
+  const d6 = R5.details.find(d => d.q.id === "e1q6");
+  __res("bac blanc partiel", d6.r.statut === "partiel" && d6.r.score === 0.25 && R5.note20 === 19.75, d6.r.score + "/" + d6.q.points + ", note " + R5.note20);
+  // rendu du corrigé question par question
+  BB.exemple(); BB.corriger();
+  const corr = G("bb").innerHTML;
+  __res("bac blanc rendu corrigé", corr.includes("/20") && corr.includes("Corrigé") && corr.includes("Revoir le cours") && corr.split('class="card bb-q').length - 1 === bq.length,
+    corr.length + " octets");
+  BB.rejouer();
+  // réponses conservées dans le navigateur
+  BB.saisir("e1q1", "prêt élu bloqué");
+  BB.init();
+  __res("bac blanc reprise", BB.etat().reponses.e1q1 === "prêt élu bloqué");
+  BB.vider();
   // liens externes sûrs
   page = "sujets"; sjTab = "an"; await go();
   const bad = [...G("al").innerHTML.matchAll(/href="([^"]*)"/g)].map(m => m[1]).filter(h => h !== "#" && !/^https?:/.test(h));

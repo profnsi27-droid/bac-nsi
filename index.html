@@ -13,6 +13,8 @@
 <script src="data/devoirs.js"></script>
 <script src="data/qcm.js"></script>
 <script src="simulateur.js"></script>
+<script src="data/bacblanc.js"></script>
+<script src="corrige.js"></script>
 <script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
 <style>
 :root{--bg:#f4f8fd;--card:#fff;--tx:#0f2342;--mu:#5a6b85;--pr:#0b2e66;--ac:#2f8be6;--soft:#e3f0fd;--bd:#d6e2f2;--ok:#1a8f4b;--ko:#c93a3a}
@@ -54,6 +56,42 @@ pre.code code{font:inherit}
 .cours article figcaption{font-size:13px;color:var(--mu);margin-top:4px}
 @media print{.cours article pre.code{background:#f4f4f4;color:#111;border-color:#ccc}.cours details{display:block}}
 .devs details.card.dev{margin-bottom:10px}
+/* ---- Sujet corrigé / bac blanc : styles limités à #bb ---- */
+#bb .bb-head{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+#bb .bb-actions{display:flex;gap:6px;flex-wrap:wrap}
+#bb .bb-prog{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+#bb .bb-track{flex:1;height:10px;background:var(--soft);border-radius:8px;overflow:hidden}
+#bb .bb-track i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--pr));transition:width .25s}
+#bb .bb-track.mini{height:8px;min-width:80px}
+#bb .bb-ex{margin:18px 0 6px}
+#bb .bb-ex-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:0 0 8px;padding:8px 12px;background:var(--pr);color:#fff;border-radius:10px;font-size:16px}
+#bb .bb-ex-h small{color:#cfe3fb;font-weight:400;font-size:12.5px}
+#bb .bb-q{margin:0 0 10px;border-left:4px solid var(--bd)}
+#bb .bb-q.correct{border-left-color:var(--ok)}#bb .bb-q.partiel{border-left-color:#d99a00}#bb .bb-q.incorrect,#bb .bb-q.vide{border-left-color:var(--ko)}
+#bb .bb-qh{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:4px}
+#bb .bb-et{margin:.2em 0 .6em;color:var(--tx)}
+#bb textarea.bb-a{width:100%;font:15px/1.5 system-ui,sans-serif;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);resize:vertical;min-height:64px;margin:0}
+#bb textarea.bb-a:focus{outline:2px solid var(--ac);border-color:var(--ac)}
+#bb textarea.bb-a.code{font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:linear-gradient(180deg,#10233f,#0d1b31);color:#e6f0ff;border-color:#1f3a5f}
+#bb .bb-badge{font-size:12.5px;font-weight:800;border-radius:20px;padding:2px 10px;border:1px solid var(--bd)}
+#bb .bb-badge.correct{color:var(--ok);border-color:var(--ok);background:var(--soft)}
+#bb .bb-badge.partiel{color:#8a6100;border-color:#d99a00;background:#fff6e0}
+#bb .bb-badge.incorrect,#bb .bb-badge.vide{color:var(--ko);border-color:var(--ko);background:var(--soft)}
+#bb .bb-rep pre.bb-pre{margin:4px 0 8px;padding:8px 10px;background:var(--soft);border-radius:8px;white-space:pre-wrap;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#bb .bb-kw{display:inline-block;background:var(--soft);color:var(--pr);border-radius:12px;padding:1px 8px;margin:2px 2px 0 0;font-size:12px;border:1px solid var(--bd)}
+#bb .bb-kw.off{opacity:.6;text-decoration:line-through}
+#bb .bb-cor{margin-top:10px;padding:10px 14px;border-left:4px solid var(--ok);background:var(--soft);border-radius:0 10px 10px 0}
+#bb .bb-cor p{margin:.35em 0}#bb .bb-cor ul{margin:.3em 0 .3em 1.1em}
+#bb .bb-cor code{background:var(--card);padding:1px 5px;border-radius:5px;border:1px solid var(--bd)}
+#bb .bb-cor pre.bb-code{background:#0d1b31;color:#e6f0ff;padding:10px 12px;border-radius:8px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:.5em 0}
+#bb .bb-note{margin:.4em 0 0;color:#8a6100}
+#bb .bb-score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#bb .bb-circle{width:132px;height:132px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;flex:none;box-shadow:0 0 0 8px var(--soft)}
+#bb .bb-circle span{font-size:40px;font-weight:800;line-height:1}#bb .bb-circle small{font-size:15px;opacity:.9}
+#bb .bb-circle.good{background:var(--ok)}#bb .bb-circle.bad{background:var(--ko)}
+#bb .bb-foot{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0}
+#bb .bb-tb td,#bb .bb-tb th{vertical-align:middle}
+@media print{#bb .bb-actions,#bb .bb-foot,#bb .bb-prog,aside,.top,.foot{display:none!important}#bb textarea.bb-a{border:1px dashed #999;background:#fff;color:#000}}
 /* ---- Simulateur d'examen (Première NSI) : styles limités à #sim ---- */
 .simkpi{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:14px}
 .simkpi .kpi .stat{font-size:26px}
@@ -270,14 +308,15 @@ const chk=async(p,m)=>{const {error}=await p;if(error)msg(error.message);else if
 
 /* Lien direct vers un cours : #cours=identifiant (partageable, utilisé par les QR codes) */
 const deepCours=()=>{const m=/^#cours=([\w-]+)$/.exec(location.hash||"");if(m&&COURS_SEED.some(c=>c.id===m[1])){cur=m[1];page="cours"}else cur=null};
-const boot=async()=>{deepCours();if(location.hash==="#simulateur"){page="simulateur";cur=null;scrollTo(0,0)}try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
+const boot=async()=>{deepCours();if(location.hash==="#simulateur"){page="simulateur";cur=null;scrollTo(0,0)}
+ if(location.hash==="#bacblanc"){page="bacblanc";cur=null;scrollTo(0,0)}try{const {data}=await sb.auth.getSession();me=data?.session?.user||null;if(me){const {data:p}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=p}}catch(e){me=null}go()};
 if(typeof addEventListener=="function")addEventListener("hashchange",()=>{if(/^#cours=/.test(location.hash)){deepCours();go();scrollTo(0,0)}});
 if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);else setTimeout(boot,0);
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(async()=>{me=s?.user||null;prof=null;
  if(me){const {data}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=data}go()},0)});
 
 function menu(){const sec=x=>`<div class="nav-sec">${x}</div>`,it=(p,l)=>`<a class="${p==page?"on":""}" onclick="nav('${p}')">${l}</a>`;
- let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+sec("Apprendre")+it("accueil","🏠 Accueil")+it("cours","📚 Cours")+it("entrainement","⚡ Entraînement express")+it("simulateur","🎓 Simulateur d'examen")+it("devoirs","📝 Devoirs et notes")+sec("Bac")+it("sujets","📝 Sujets & corrigés");
+ let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+sec("Apprendre")+it("accueil","🏠 Accueil")+it("cours","📚 Cours")+it("entrainement","⚡ Entraînement express")+it("simulateur","🎓 Simulateur d'examen")+it("bacblanc","✅ Sujet corrigé (bac blanc)")+it("devoirs","📝 Devoirs et notes")+sec("Bac")+it("sujets","📝 Sujets & corrigés");
  if(me)h+=sec("Mon espace")+it("exercices","🧩 Exercices")+(T()?"":it("progres","📈 Ma progression"))+it("devoirs","📝 Devoirs et notes");
  if(T())h+=sec("Enseignant")+it("suivi","📈 Suivi des élèves")+it("admin","⚙️ Administration")+it("exadmin","🛠️ Gérer les exercices")+it("annadmin","🏛️ Gérer les annales")+it("outils","🔧 Outils hors ligne");
  h+=`<a onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">🌗 Clair / sombre</a>`+(me?it("out","🚪 Déconnexion"):it("login","🔐 Connexion"))+(me?`<div class="who">👤 ${esc(prof?.full_name||me.email||"")}<small>${T()?"Enseignant":"Élève"}</small></div>`:"");
@@ -290,26 +329,26 @@ function goLevel(l){lvc=l;nav("cours")}
 function exFor(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");exc=id;kx="Tous";page="exercices";cur=null;go();scrollTo(0,0)}
 if(typeof addEventListener=="function")addEventListener("scroll",()=>{const r=$("rp");if(!r)return;if(page=="cours"&&cur){const h=document.documentElement.scrollHeight-innerHeight;r.style.width=(h>0?Math.min(100,100*scrollY/h):0)+"%"}else r.style.width="0"});
 async function go(){menu();const v=$("v");
- try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll();if(page=="simulateur")try{QCM.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
+ try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll();if(page=="bacblanc"){try{BB.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="simulateur"){try{QCM.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
 
 const VIEW={
 accueil:async()=>{const safe=p=>Promise.resolve(p).catch(()=>({data:[]}));const [c,a,e]=await Promise.all([safe(sb.from("courses").select("id,title,level,summary,chapter_order").eq("published",true).order("chapter_order")),safe(sb.from("assignments").select("id").eq("kind","sujet_bac").eq("published",true)),me?safe(sb.from("exercises").select("id").eq("published",true)):Promise.resolve({data:null})]);
  const cs0=c.data||[],cs=cs0.length?cs0:COURS_SEED,nc=cs.length,ns=(a.data||[]).length+BUILTIN_ANNALES.length,ne=e.data?e.data.length:null;
  /* sujets récents : sessions les plus récentes, en privilégiant ceux qui ont un corrigé */
  const recent=[...BUILTIN_ANNALES].sort((x,y)=>((y.annee_bac-x.annee_bac)||((y.corrections||[]).length-(x.corrections||[]).length)||String(y.date_epreuve||"").localeCompare(String(x.date_epreuve||"")))).slice(0,6);
- return `<section class="hero"><div class="hero-grid"><div><h1>Réussir la spécialité NSI,<br>de la Première au bac</h1><p>Des cours clairs, des exercices interactifs corrigés tout de suite, un simulateur d'examen pour la Première, des sujets de bac avec corrigés détaillés, et un suivi pour avancer à votre rythme.</p><div class="hero-cta"><a class="btn w" onclick="nav('cours')">📚 Commencer par les cours</a><a class="btn g" onclick="nav('sujets')">📝 Sujets de bac</a><a class="btn g" onclick="nav('entrainement')">⚡ Entraînement express</a><a class="btn g" onclick="nav('simulateur')">🎓 Simulateur (Première)</a></div><div class="hero-chips">${["SQL","Python","Piles & files","Arbres","Graphes","Réseaux","Récursivité","POO","Dynamique","Sécurité"].map(x=>`<span>${x}</span>`).join("")}</div></div><div class="hero-code"><pre>def parcours(g, s):
+ return `<section class="hero"><div class="hero-grid"><div><h1>Réussir la spécialité NSI,<br>de la Première au bac</h1><p>Des cours clairs, des exercices interactifs corrigés tout de suite, un simulateur d'examen pour la Première, un bac blanc corrigé automatiquement, des sujets de bac avec corrigés détaillés, et un suivi pour avancer à votre rythme.</p><div class="hero-cta"><a class="btn w" onclick="nav('cours')">📚 Commencer par les cours</a><a class="btn g" onclick="nav('sujets')">📝 Sujets de bac</a><a class="btn g" onclick="nav('entrainement')">⚡ Entraînement express</a><a class="btn g" onclick="nav('simulateur')">🎓 Simulateur (Première)</a></div><div class="hero-chips">${["SQL","Python","Piles & files","Arbres","Graphes","Réseaux","Récursivité","POO","Dynamique","Sécurité"].map(x=>`<span>${x}</span>`).join("")}</div></div><div class="hero-code"><pre>def parcours(g, s):
     vus, file = [], [s]
     while file:
         u = file.pop(0)
         vus.append(u)
         file += g[u]
     return vus</pre><small>Parcours en largeur — un classique du bac</small></div></div></section>
- <div class="kpis"><div class="card kpi"><span class="stat">${nc}</span><span>chapitres de cours</span></div><div class="card kpi"><span class="stat">${BUILTIN_ANNALES.length}</span><span>épreuves écrites 2021 → 2026<br><small>${BUILTIN_ANNALES.filter(x=>(x.corrections||[]).length).length} avec corrigés</small></span></div><div class="card kpi"><span class="stat">${ne===null?"🧩":ne}</span><span>${ne===null?"exercices interactifs (après connexion)":"exercices interactifs"}</span></div><div class="card kpi"><span class="stat">${EXOS.length}</span><span>exercices express sans inscription</span></div><div class="card kpi"><span class="stat">${DEVOIRS.length}</span><span>devoirs avec sujet et corrigé</span></div><div class="card kpi"><span class="stat">${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length}</span><span>questions du simulateur d'examen</span></div></div>
+ <div class="kpis"><div class="card kpi"><span class="stat">${nc}</span><span>chapitres de cours</span></div><div class="card kpi"><span class="stat">${BUILTIN_ANNALES.length}</span><span>épreuves écrites 2021 → 2026<br><small>${BUILTIN_ANNALES.filter(x=>(x.corrections||[]).length).length} avec corrigés</small></span></div><div class="card kpi"><span class="stat">${ne===null?"🧩":ne}</span><span>${ne===null?"exercices interactifs (après connexion)":"exercices interactifs"}</span></div><div class="card kpi"><span class="stat">${EXOS.length}</span><span>exercices express sans inscription</span></div><div class="card kpi"><span class="stat">${DEVOIRS.length}</span><span>devoirs avec sujet et corrigé</span></div><div class="card kpi"><span class="stat">${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length}</span><span>questions du simulateur d'examen</span></div><div class="card kpi"><span class="stat">${(window.BACBLANC&&window.BACBLANC.questions||[]).length}</span><span>questions du bac blanc corrigées<br><small>correction automatique</small></span></div></div>
  <div class="sec-t"><h3>📝 Sujets & corrigés du bac</h3><a class="mu" style="cursor:pointer" onclick="nav('sujets')">Tout voir →</a></div>
  <div class="lvl"><div class="card" onclick="sjTab='an';nav('sujets')"><span class="tag">Annales officielles</span><h3>🏛️ Sujets par session</h3><p>PDF officiels par année et par centre, avec corrigés et thèmes des exercices (2023 et 2026 intégrés).</p></div><div class="card" onclick="sjTab='ex';nav('sujets')"><span class="tag">Par thème</span><h3>🧠 Exercices corrigés</h3><p>Exercices de type bac classés par thème : SQL, Python, graphes, arbres, réseaux, récursivité…</p></div><div class="card" onclick="sjTab='res';nav('sujets')"><span class="tag">Partenaires</span><h3>🔗 Ressources externes</h3><p>ToutMonExam, Math93, NSI Meyroneinc et Cours-NSI : les meilleures bibliothèques de sujets et corrigés.</p></div></div>
  <div class="sec-t"><h3>🆕 Sujets récents</h3><a class="mu" style="cursor:pointer" onclick="sjTab='an';nav('sujets')">Toutes les annales →</a></div>
  <div class="grid">${recent.map(x=>`<div class="card ann"><div class="ann-top"><span class="tag">${esc(x.centre)}</span><span class="src-badge">${esc(x.src)}</span>${(x.corrections||[]).length?`<span class="cor-badge">✅ Corrigé</span>`:""}</div><b>Bac ${esc(x.annee_bac)} — ${esc(x.variante||"")}</b><small class="mu">${esc(String(x.contenu||"").split(" | ").slice(0,2).join(" · "))}…</small><div class="links">${x.sujet_url?lk(x.sujet_url,"📄 Sujet"):""}${(x.corrections||[]).map(cc=>lk(cc.u,"✅ Corrigé","cor")).join("")}</div></div>`).join("")}</div>
- ${DEVOIRS.length?`<div class="sec-t"><h3>🎓 Simulateur d'examen (Première)</h3><a class="mu" style="cursor:pointer" onclick="nav('simulateur')">Ouvrir le simulateur →</a></div><div class="card" style="border-left:5px solid var(--ac)"><b>Examen blanc de 2 h, noté sur 20</b><p class="mu" style="margin:.3em 0">42 questions à choix unique tirées dans une banque de ${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length} questions couvrant les 7 modules de Première : note, détail par module, correction détaillée et export PDF. Entraînement libre par module disponible sans chronomètre.</p><button onclick="nav('simulateur')">Commencer l'examen</button></div><div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
+ ${DEVOIRS.length?`<div class="sec-t"><h3>🎓 Simulateur d'examen (Première)</h3><a class="mu" style="cursor:pointer" onclick="nav('simulateur')">Ouvrir le simulateur →</a></div><div class="card" style="border-left:5px solid var(--ac)"><b>Examen blanc de 2 h, noté sur 20</b><p class="mu" style="margin:.3em 0">42 questions à choix unique tirées dans une banque de ${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length} questions couvrant les 7 modules de Première : note, détail par module, correction détaillée et export PDF. Entraînement libre par module disponible sans chronomètre.</p><button onclick="nav('simulateur')">Commencer l'examen</button></div><div class="card" style="border-left:5px solid var(--ok);margin-top:10px"><b>Bac blanc : sujet complet corrigé automatiquement</b><p class="mu" style="margin:.3em 0">3 exercices et ${(window.BACBLANC&&window.BACBLANC.questions||[]).length} questions à rédiger en ligne : votre copie est corrigée immédiatement, question par question, avec les mots-clés attendus, le corrigé rédigé, la note sur 20 et un renvoi vers le cours. Sujet et corrigé imprimables.</p><button onclick="nav('bacblanc')">Faire le bac blanc</button></div><div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
  <div class="sec-t"><h3>Comment ça marche ?</h3></div>
  <div class="steps"><div class="card"><div class="ic">📖</div><b>1. Comprendre</b><p>Lisez le cours : définitions, exemples et erreurs fréquentes, avec le code mis en forme.</p></div><div class="card"><div class="ic">🧩</div><b>2. S'entraîner</b><p>Exercices interactifs : Python, SQL, algorithmes à compléter, piles, arbres et graphes à manipuler. Correction immédiate.</p></div><div class="card"><div class="ic">🎯</div><b>3. Se tester</b><p>Sujets de bac corrigés par thème, annales officielles par session, puis devoirs à rendre en ligne et suivi de votre progression.</p></div></div>
  ${nc?`<div class="sec-t"><h3>Les cours</h3><a class="mu" style="cursor:pointer" onclick="nav('cours')">Tout voir →</a></div><div class="grid">${cs.slice(0,6).map((x,k)=>`<div class="card cc" onclick="openCourse('${x.id}')"><span class="n">Chapitre ${k+1}</span><b>${esc(x.title)}</b><small>${esc(x.summary||"")}</small><br><span class="tag">${LV[x.level]}</span></div>`).join("")}</div>`:""}`},login:async()=>`<div class="auth"><h2>Bienvenue 👋</h2><p class="mu">Connectez-vous pour faire les exercices, suivre votre progression et rendre vos devoirs.</p><div class="card"><label>Nom complet (à renseigner pour créer un compte)</label><input id="nm"><label>Email</label><input id="em" type="email"><label>Mot de passe (8 caractères min.)</label><input id="pw" type="password">
@@ -352,6 +391,7 @@ devoirs:async()=>{
  const tbl=`<h3>Mes notes</h3>`+(got.length?`<div class="card"><table class="tb"><tr><th>Devoir</th><th>Note</th><th>Commentaire</th></tr>${got.map(g=>`<tr><td>${esc(g.t)}</td><td><b>${g.n}</b></td><td>${esc(g.c)}</td></tr>`).join("")}</table></div>`:`<p class="mu">Aucune note publiée pour le moment.</p>`);
  return head+mine+body+notes+tbl},
 simulateur:vueSimulateur,
+bacblanc:vueBacblanc,
 sujets:async()=>{if(sjTab=="an")return sjHead()+await annalesHtml();if(sjTab=="res")return sjHead()+ressourcesHtml();const [a,c]=await Promise.all([sb.from("assignments").select("id,title,statement,grading_scheme,level").eq("kind","sujet_bac").eq("published",true).order("title"),sb.from("corrections").select("*")]);if(a.error)throw a.error;
  SUJ=a.data.map(x=>{const m=x.title.match(/^\[([^\]]+)\]\s*(.*)$/);return {...x,th:m?m[1]:"Autres",ti:m?m[2]:x.title,pts:(x.grading_scheme||[]).reduce((s,q)=>s+q.pts,0),co:(c.data||[]).find(y=>y.assignment_id==x.id)}});
  TH=["Tous",...new Set((SUJ.length?SUJ:EXOS).map(x=>x.th))];if(!TH.includes(thm))thm="Tous";
