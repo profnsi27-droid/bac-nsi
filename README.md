@@ -13,6 +13,10 @@ Cours, exercices et corrigés pour la spécialité **NSI** (Première et Termina
 - **Entraînement express** : 22 exercices de type bac (SQL, Python, structures, arbres, graphes, réseaux, algorithmique, POO, bases de données, architecture, programmation dynamique, sécurité, calculabilité) corrigés immédiatement, sans inscription, avec score conservé dans le navigateur, et un bouton « s'exercer » sur chaque chapitre de cours.
 - **Simulateur d'examen (Première NSI)** : épreuve blanche de **2 h**, **42 questions** à choix unique (6 par module) tirées au hasard dans une banque de **345 questions** couvrant les 7 modules de Première, avec chronomètre, reprise de session après fermeture de l'onglet, note sur 20, détail par module, correction détaillée, export PDF et sujet vierge imprimable ; plus un **entraînement libre** par module avec correction immédiate. La surveillance des sorties de page est optionnelle (case à cocher), le rendu est dans la page `simulateur` et le code dans `simulateur.js`. Banque générée dans `data/qcm.js` par `tools/build-qcm.py` (source `tools/qcm-questions.js`, reprise de l'application QCM fournie par l'enseignant, 7 sujets PDF ; doublons retirés).
 - **Sujet corrigé — bac blanc (correction automatique)** : le sujet fourni par l'enseignant (3 exercices, **37 questions**, 25 points ramenés sur 20, durée 3 h 30) se compose directement dans le navigateur : réponses libres et blocs de code (Python, SQL), barre de progression, reprise automatique de la saisie. Le bouton « Corriger ma copie » donne la **note sur 20**, l'appréciation, le détail par exercice, puis question par question le score, les **éléments attendus reconnus ou manquants** et un **corrigé rédigé** (avec renvoi vers le chapitre de cours). Sujet et corrigé sont **imprimables**. La correction est entièrement locale (aucun envoi) : elle normalise casse, accents et ponctuation, compare les valeurs numériques à part, utilise des **groupes de synonymes** et un crédit partiel dégressif, ce qui évite les faux positifs d'une correction par mots-clés brute. Code dans `corrige.js`, données dans `data/bacblanc.js`.
+- **Espace élèves — sujets importés, épreuve 3 h 30 et correction automatique** : l'enseignant importe n'importe quel sujet (**PDF, TXT, MD, ZIP** ou texte collé) et son corrigé ; les questions sont reconnues par leur numérotation (« 1. », « 2) », « Question 3 — … », barème « (2 points) », en-têtes « Exercice k »), le corrigé est apparié question par question. Le sujet publié apparaît dans l'espace élève : l'élève compose **3 h 30** chronométrées, avec **surveillance anti-triche** (sorties d'onglet, pertes de focus, clic droit, copie, collage — tous horodatés), reprise automatique de la saisie et remise automatique à l'heure. À la remise :
+  - si un **corrigé** est fourni, la correction s'appuie dessus (notions attendues, précision de la réponse, crédit partiel, plafond pour les réponses vagues) ;
+  - sinon la copie est corrigée par un **agent IA gratuit** (Groq, OpenRouter, Mistral, ou Ollama en local ; clé stockée dans le navigateur de l'enseignant, ou `IA_CLE` côté serveur — elle n'apparaît alors jamais dans la page), avec repli sur une **correction indicative locale** à valider par l'enseignant ;
+  - l'élève **télécharge un dossier HTML autonome** : sujet complet, sa copie, la note sur 20 et le barème, le corrigé de chaque question, les commentaires et le rapport de surveillance ; l'enseignant peut **exporter le sujet en `.json`** pour le transférer sur un autre poste. Code dans `evaluateur.js` ; API locale optionnelle dans `serve.py` (`/api/corrige`, `/api/enregistre`).
 - **Devoirs et notes** : **8 devoirs avec sujet et corrigé détaillé** (évaluation diagnostique, DM 1 arbres, DS 1 SQL, DM 2 POO, DS 2 graphes, DM 3 réseaux, DS 3 algorithmique, bac blanc 3 h 30), visibles sans compte, chacun relié à son chapitre de cours et à ses sources ; les devoirs déposés et les notes personnelles s'ajoutent pour les élèves connectés (`data/devoirs.js`).
 
 Le catalogue des annales est généré dans `data/annales.js` par `tools/build-annales.py` (sources : Math93 2021-2026, NSI Meyroneinc 2023, Pixees, kxs.fr, Éduscol, Mydatalogger, F. Nativel). Pour l'enrichir, modifier `SUJETS` dans le script puis relancer :
@@ -41,7 +45,7 @@ python3 tools/build-qcm.py       # tools/qcm-questions.js   -> data/qcm.js
 python3 tools/build-corrige.py   # tools/bacblanc-questions.js + tools/bacblanc-corrige.py -> data/bacblanc.js
 ```
 
-Vérifications : `node tests/check.js` (14 pages dont le simulateur et le bac blanc, 3 onglets, cours, devoirs, filtre de thèmes, score de l'entraînement, déroulé d'une épreuve du simulateur, correction automatique du bac blanc — copie parfaite, copie vide, réponses partielles, reprise —, liens).
+Vérifications : `node tests/check.js` (15 pages dont le simulateur, le bac blanc et l'espace élèves, 3 onglets, cours, devoirs, filtre de thèmes, score de l'entraînement, déroulé d'une épreuve du simulateur, correction automatique du bac blanc — copie parfaite, copie vide, réponses partielles, reprise —, espace élèves : découpage d'un sujet importé, corrigé fourni, réponse vague, copie vide, correction indicative, dossier téléchargeable, transfert JSON, liens).
 
 ## Sources des sujets et corrigés
 
@@ -58,5 +62,16 @@ Pour un aperçu local (utile pour les exercices Python/SQL qui chargent Pyodide 
 python3 serve.py            # http://localhost:8000
 PORT=8080 python3 serve.py  # autre port
 ```
+
+Pour l'agent IA qui corrige les sujets **sans corrigé**, la clé peut rester côté serveur (recommandé sur un poste partagé) :
+
+```bash
+IA_CLE=gsk_... IA_MODELE=llama-3.3-70b-versatile python3 serve.py
+# compatible OpenAI : IA_URL=https://api.groq.com/openai/v1/chat/completions (défaut),
+# https://openrouter.ai/api/v1/chat/completions, https://api.mistral.ai/v1/chat/completions,
+# ou un Ollama local : IA_URL=http://localhost:11434/v1/chat/completions IA_MODELE=llama3.1
+```
+
+`serve.py` accepte aussi `/api/enregistre` : les sujets importés sont déposés dans `data/sujets-importes.json` (fichier local, non versionné) pour être retrouvés par les élèves du même poste.
 
 `serve.py` sert les fichiers de la racine en `application/wasm` pour les `.wasm`, sans cache sur le HTML. Sans connexion à Supabase, le site s'ouvre en mode hors ligne : les annales intégrées et l'entraînement express restent utilisables. La connexion et les données (cours, exercices, annales, résultats) passent par un projet Supabase configuré en tête du script ; sans données publiées, le site reste utilisable grâce aux annales intégrées et à l'entraînement express.
