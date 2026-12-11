@@ -9,6 +9,8 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 // data/annales.js est chargé comme script externe : on l'injecte en tête
 const annales = fs.readFileSync(path.join(root, "data", "annales.js"), "utf8");
+const cours = fs.readFileSync(path.join(root, "data", "cours.js"), "utf8");
+const devoirs = fs.readFileSync(path.join(root, "data", "devoirs.js"), "utf8");
 
 const els = {};
 const mkEl = (id) =>
@@ -43,7 +45,7 @@ const ctx = {
 ctx.window = ctx;
 ctx.mkEl = mkEl;
 vm.createContext(ctx);
-vm.runInContext(annales + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
+vm.runInContext([annales, cours, devoirs].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
 
 const results = [];
 const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra });
@@ -74,6 +76,21 @@ const code = `
   qcm("st1", 0);
   __res("exercices express", nEx === EXOS.length, nEx + " cartes");
   __res("score express", /1 \\/ \\d+/.test(G("stScore").textContent), G("stScore").textContent);
+  // cours : liste, chapitre, lien direct
+  page = "cours"; cur = null; await go();
+  const nCard = G("v").innerHTML.split('class="card cc"').length - 1;
+  __res("cours liste", nCard === COURS_SEED.length, nCard + " chapitres");
+  page = "cours"; cur = COURS_SEED[0].id; await go();
+  const cv = G("v").innerHTML;
+  __res("cours chapitre", /<article>/.test(cv) && cv.split("<h2").length > 3 && /Sources de ce chapitre/.test(cv) && /https:\\/\\//.test(cv), (cv.length) + " octets");
+  __res("cours liens sources https", [...cv.matchAll(/href="([^"]*)"/g)].map(m => m[1]).filter(h => h && !/^https:/.test(h) && h !== "#").length === 0);
+  // devoirs : exercices d?entraînement (sans compte) puis espace élève
+  page = "devoirs"; cur = null; me = null; await go();
+  const nDev = G("v").innerHTML.split('class="card dev"').length - 1;
+  __res("devoirs publics", /Devoirs et notes/.test(G("v").innerHTML) && nDev === DEVOIRS.length, nDev + " devoirs");
+  me = { id: "u1", email: "x@y.z" }; prof = { role: "student" }; page = "devoirs"; await go();
+  __res("devoirs espace élève", /Mes notes|Note/.test(G("v").innerHTML) || G("v").innerHTML.length > 500);
+  me = null; prof = null;
   // liens externes sûrs
   page = "sujets"; sjTab = "an"; await go();
   const bad = [...G("al").innerHTML.matchAll(/href="([^"]*)"/g)].map(m => m[1]).filter(h => h !== "#" && !/^https?:/.test(h));
