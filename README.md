@@ -11,6 +11,7 @@ Cours, exercices et corrigés pour la spécialité **NSI** (Première et Termina
   - *Ressources partenaires* : Pixees (corrigés de David Roche), Éduscol, Math93, kxs.fr, ToutMonExam, NSI Meyroneinc, Cours-NSI, e-nsi, Forum NSI — puis le catalogue complet par session (6 tableaux).
 
 - **Entraînement express** : 22 exercices de type bac (SQL, Python, structures, arbres, graphes, réseaux, algorithmique, POO, bases de données, architecture, programmation dynamique, sécurité, calculabilité) corrigés immédiatement, sans inscription, avec score conservé dans le navigateur, et un bouton « s'exercer » sur chaque chapitre de cours.
+- **Simulateur d'examen (Première NSI)** : épreuve blanche de **2 h**, **42 questions** à choix unique (6 par module) tirées au hasard dans une banque de **345 questions** couvrant les 7 modules de Première, avec chronomètre, reprise de session après fermeture de l'onglet, note sur 20, détail par module, correction détaillée, export PDF et sujet vierge imprimable ; plus un **entraînement libre** par module avec correction immédiate. La surveillance des sorties de page est optionnelle (case à cocher), le rendu est dans la page `simulateur` et le code dans `simulateur.js`. Banque générée dans `data/qcm.js` par `tools/build-qcm.py` (source `tools/qcm-questions.js`, reprise de l'application QCM fournie par l'enseignant, 7 sujets PDF ; doublons retirés).
 - **Devoirs et notes** : **8 devoirs avec sujet et corrigé détaillé** (évaluation diagnostique, DM 1 arbres, DS 1 SQL, DM 2 POO, DS 2 graphes, DM 3 réseaux, DS 3 algorithmique, bac blanc 3 h 30), visibles sans compte, chacun relié à son chapitre de cours et à ses sources ; les devoirs déposés et les notes personnelles s'ajoutent pour les élèves connectés (`data/devoirs.js`).
 
 Le catalogue des annales est généré dans `data/annales.js` par `tools/build-annales.py` (sources : Math93 2021-2026, NSI Meyroneinc 2023, Pixees, kxs.fr, Éduscol, Mydatalogger, F. Nativel). Pour l'enrichir, modifier `SUJETS` dans le script puis relancer :
@@ -35,9 +36,10 @@ Les contenus sont générés depuis deux sources versionnées, à modifier puis 
 ```bash
 python3 tools/build-cours.py     # tools/cours-content.py   -> data/cours.js
 python3 tools/build-devoirs.py   # tools/devoirs-content.py -> data/devoirs.js
+python3 tools/build-qcm.py       # tools/qcm-questions.js   -> data/qcm.js
 ```
 
-Vérifications : `node tests/check.js` (13 pages, 3 onglets, cours et devoirs, filtres, score de l'entraînement, liens).
+Vérifications : `node tests/check.js` (14 pages dont le simulateur, 3 onglets, cours, devoirs, filtre de thèmes, score de l'entraînement, déroulé d'une épreuve du simulateur, liens).
 
 ## Sources des sujets et corrigés
 

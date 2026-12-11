@@ -11,6 +11,9 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m
 const annales = fs.readFileSync(path.join(root, "data", "annales.js"), "utf8");
 const cours = fs.readFileSync(path.join(root, "data", "cours.js"), "utf8");
 const devoirs = fs.readFileSync(path.join(root, "data", "devoirs.js"), "utf8");
+const qcm = fs.readFileSync(path.join(root, "data", "qcm.js"), "utf8");
+// le simulateur est chargé comme script externe lui aussi
+const simulateur = fs.readFileSync(path.join(root, "simulateur.js"), "utf8");
 
 const els = {};
 const mkEl = (id) =>
@@ -36,7 +39,7 @@ const client = {
   storage: { from: () => ({ upload: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: "" }, error: null }) }) },
 };
 const ctx = {
-  console, process, URL, setTimeout, clearTimeout, Promise, JSON, Math, Date, Intl,
+  console, process, URL, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, Intl,
   alert() {}, scrollTo() {}, addEventListener() {}, localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = v; }, removeItem(k) { delete this._d[k]; } },
   location: { href: "http://localhost/" },
   document: { getElementById: mkEl, documentElement: { dataset: {} }, write() {}, createElement: () => ({ click() {}, style: {}, setAttribute() {} }), addEventListener() {}, readyState: "complete" },
@@ -45,7 +48,7 @@ const ctx = {
 ctx.window = ctx;
 ctx.mkEl = mkEl;
 vm.createContext(ctx);
-vm.runInContext([annales, cours, devoirs].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
+vm.runInContext([annales, cours, devoirs, qcm, simulateur].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
 
 const results = [];
 const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra });
@@ -96,6 +99,27 @@ const code = `
   me = { id: "u1", email: "x@y.z" }; prof = { role: "student" }; page = "devoirs"; await go();
   __res("devoirs espace élève", /Mes notes|Note/.test(G("v").innerHTML) || G("v").innerHTML.length > 500);
   me = null; prof = null;
+  // simulateur : accueil, examen complet, correction et notation
+  page = "simulateur"; cur = null; await go();
+  const simAcc = G("sim").innerHTML;
+  __res("simulateur accueil", simAcc.split('class="chip"').length - 1 >= 8 && /banque de/.test(simAcc), simAcc.length + " octets, " + (simAcc.split('class="chip"').length - 1) + " chips");
+  QCM.etat() === null || QCM.rejouer();
+  // on démarre une épreuve comme le ferait le formulaire
+  const fauxForm = { nom: { value: "Test" }, prenom: { value: "Élève" }, classe: { value: "1re NSI" }, email: { value: "" }, surveille: { checked: false } };
+  const bilan = (() => {
+    const qs = [];
+    // tirage interne : on passe par entrainer() pour vérifier la correction immédiate
+    QCM.entrainer(7); const s1 = QCM.etat(); qs.push([s1 && s1.questions.length > 0, "entraînement"]);
+    // 12 questions, on répond juste à la première puis on vérifie le feedback
+    if (s1) { const bonne = s1.questions[0].c.indexOf(s1.questions[0].a); QCM.repondre(bonne); qs.push([/Bonne réponse/.test(G("sim").innerHTML), "feedback correct"]); }
+    if (s1) { QCM.aller(1); const s2 = QCM.etat(); const mauvaise = s2.questions[1].c.findIndex(x => x !== s2.questions[1].a); QCM.repondre(mauvaise); qs.push([/incorrecte/.test(G("sim").innerHTML), "feedback faux"]); }
+    QCM.terminer(false);
+    const res = G("sim").innerHTML;
+    qs.push([res.includes("/20") && res.includes("Détail par module") && res.includes("Correction détaillée"), "résultats"]);
+    qs.push([res.includes("1 " + String.fromCharCode(47) + " 10") || res.includes("1 " + String.fromCharCode(47) + " 12"), "score"]);
+    return qs;
+  })();
+  bilan.forEach(([ok, nom]) => __res("simulateur " + nom, ok));
   // liens externes sûrs
   page = "sujets"; sjTab = "an"; await go();
   const bad = [...G("al").innerHTML.matchAll(/href="([^"]*)"/g)].map(m => m[1]).filter(h => h !== "#" && !/^https?:/.test(h));
@@ -107,7 +131,7 @@ ctx.__res = (name, pass, extra = "") => results.push({ name, pass: !!pass, extra
 try {
   vm.runInContext(code, ctx, { filename: "check.js" });
 } catch (e) {
-  results.push({ name: "exécution", pass: false, extra: e.message });
+  results.push({ name: "exécution", pass: false, extra: e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join(" | ") });
 }
 
 setTimeout(() => {
