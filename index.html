@@ -14,6 +14,7 @@
 <script src="data/qcm.js"></script>
 <script src="simulateur.js"></script>
 <script src="data/bacblanc.js"></script>
+<script src="data/ressources.js"></script>
 <script src="corrige.js"></script>
 <script src="evaluateur.js"></script>
 <script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
@@ -434,7 +435,7 @@ function goLevel(l){lvc=l;nav("cours")}
 function exFor(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");exc=id;kx="Tous";page="exercices";cur=null;go();scrollTo(0,0)}
 if(typeof addEventListener=="function")addEventListener("scroll",()=>{const r=$("rp");if(!r)return;if(page=="cours"&&cur){const h=document.documentElement.scrollHeight-innerHeight;r.style.width=(h>0?Math.min(100,100*scrollY/h):0)+"%"}else r.style.width="0"});
 async function go(){menu();const v=$("v");
- try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll();if(page=="eleves"){try{EVAL.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="bacblanc"){try{BB.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="simulateur"){try{QCM.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
+ try{const rp=$("rp");if(rp)rp.style.width="0";v.innerHTML=await VIEW[page]()+`<div class="foot">🎓 BAC NSI · Plateforme pédagogique · Cours, exercices et corrigés originaux pour la Première et la Terminale NSI · épreuve écrite 3 h 30, épreuve pratique (coefficient 0,5)</div>`;if(page=="sujets")(sjTab=="ex"?fs():sjTab=="an"?fa():null);if(page=="exercices")drawAll();if(page=="eleves"){try{EVAL.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="bacblanc"){try{BB.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}else if(page=="simulateur"){try{QCM.init()}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}}catch(e){v.innerHTML=`<p class="ko">Erreur : ${esc(e.message)}</p>`}}
 
 /* Diagnostic de la base Supabase, affiché dans « Outils hors ligne » :
    dit si la base répond, quelles tables existent, et quoi faire sinon. */
@@ -459,7 +460,7 @@ async function vueDiagBase(){
   ${presentes.length?`<p class="mu"><small>Accessibles : ${presentes.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</small></p>`:""}
   ${manquantes.length?`<p class="mu"><small>Manquantes ou non lisibles : ${manquantes.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</small></p>`:""}
   ${etat!=="ok"?`<div class="retenir" style="margin:.6em 0"><b>À faire une fois</b> : ouvrez votre projet Supabase → <b>SQL Editor</b> → <b>New query</b>, collez le contenu du fichier <code>supabase/schema.sql</code> du dépôt, puis <b>Run</b>. Il crée les tables manquantes, les règles d'accès et le profil automatique des comptes (script sans risque : il peut être relancé).</div>`:""}
-  <div><button class="sec" onclick="retesterBase()">↻ Tester à nouveau</button> <a class="btn sec" href="supabase/schema.sql" target="_blank" rel="noopener" style="text-decoration:none">📄 Voir le script SQL</a></div>
+  <div><button class="sec" onclick="retesterBase()">↻ Tester à nouveau</button> <a class="btn sec" href="supabase/schema.sql" download="schema-bac-nsi.sql" style="text-decoration:none">⬇ Télécharger le script SQL</a></div>
  </div>`;
 }
 async function retesterBase(){await testerBase();msg("Test terminé : "+ (DB_OK===true?"base connectée":DB_OK==="schema"?"tables manquantes — voir le script SQL":"base injoignable"),DB_OK===true?1:0);go()}
@@ -481,7 +482,7 @@ accueil:async()=>{const safe=p=>Promise.resolve(p).catch(()=>({data:[]}));const 
  <div class="lvl"><div class="card" onclick="sjTab='an';nav('sujets')"><span class="tag">Annales officielles</span><h3>🏛️ Sujets par session</h3><p>PDF officiels par année et par centre, avec corrigés et thèmes des exercices (2023 et 2026 intégrés).</p></div><div class="card" onclick="sjTab='ex';nav('sujets')"><span class="tag">Par thème</span><h3>🧠 Exercices corrigés</h3><p>Exercices de type bac classés par thème : SQL, Python, graphes, arbres, réseaux, récursivité…</p></div><div class="card" onclick="sjTab='res';nav('sujets')"><span class="tag">Partenaires</span><h3>🔗 Ressources externes</h3><p>ToutMonExam, Math93, NSI Meyroneinc et Cours-NSI : les meilleures bibliothèques de sujets et corrigés.</p></div></div>
  <div class="sec-t"><h3>🆕 Sujets récents</h3><a class="mu" style="cursor:pointer" onclick="sjTab='an';nav('sujets')">Toutes les annales →</a></div>
  <div class="grid">${recent.map(x=>`<div class="card ann"><div class="ann-top"><span class="tag">${esc(x.centre)}</span><span class="src-badge">${esc(x.src)}</span>${(x.corrections||[]).length?`<span class="cor-badge">✅ Corrigé</span>`:""}</div><b>Bac ${esc(x.annee_bac)} — ${esc(x.variante||"")}</b><small class="mu">${esc(String(x.contenu||"").split(" | ").slice(0,2).join(" · "))}…</small><div class="links">${x.sujet_url?lk(x.sujet_url,"📄 Sujet"):""}${(x.corrections||[]).map(cc=>lk(cc.u,"✅ Corrigé","cor")).join("")}</div></div>`).join("")}</div>
- ${DEVOIRS.length?`<div class="sec-t"><h3>🎓 Simulateur d'examen (Première)</h3><a class="mu" style="cursor:pointer" onclick="nav('simulateur')">Ouvrir le simulateur →</a></div><div class="card" style="border-left:5px solid var(--ac)"><b>Examen blanc de 2 h, noté sur 20</b><p class="mu" style="margin:.3em 0">42 questions à choix unique tirées dans une banque de ${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length} questions couvrant les 7 modules de Première : note, détail par module, correction détaillée et export PDF. Entraînement libre par module disponible sans chronomètre.</p><button onclick="nav('simulateur')">Commencer l'examen</button></div><div class="card" style="border-left:5px solid var(--ok);margin-top:10px"><b>Bac blanc : sujet complet corrigé automatiquement</b><p class="mu" style="margin:.3em 0">3 exercices et ${(window.BACBLANC&&window.BACBLANC.questions||[]).length} questions à rédiger en ligne : votre copie est corrigée immédiatement, question par question, avec les mots-clés attendus, le corrigé rédigé, la note sur 20 et un renvoi vers le cours. Sujet et corrigé imprimables.</p><button onclick="nav('bacblanc')">Faire le bac blanc</button></div><div class="card" style="border-left:5px solid var(--pr);margin-top:10px"><b>Épreuves importées : sujet, 3 h 30 surveillées, dossier corrigé</b><p class="mu" style="margin:.3em 0">Votre enseignant dépose un sujet et son corrigé : composez-le dans le site pendant 3 h 30, avec surveillance anti-triche, puis téléchargez le dossier complet (copie, note sur 20, corrigé, commentaires, rapport de surveillance).</p><button onclick="nav('eleves')">Ouvrir l'espace élèves</button></div><div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
+ ${DEVOIRS.length?`<div class="sec-t"><h3>🎓 Simulateur d'examen (Première)</h3><a class="mu" style="cursor:pointer" onclick="nav('simulateur')">Ouvrir le simulateur →</a></div><div class="card" style="border-left:5px solid var(--ac)"><b>Examen blanc de 2 h, noté sur 20</b><p class="mu" style="margin:.3em 0">42 questions à choix unique tirées dans une banque de ${(window.QCM_DATA&&window.QCM_DATA.questions||[]).length} questions couvrant les 7 modules de Première : note, détail par module, correction détaillée et export PDF. Entraînement libre par module disponible sans chronomètre.</p><button onclick="nav('simulateur')">Commencer l'examen</button></div><div class="card" style="border-left:5px solid var(--ok);margin-top:10px"><b>Bac blanc : sujet complet corrigé automatiquement</b><p class="mu" style="margin:.3em 0">3 exercices et ${(window.BACBLANC&&window.BACBLANC.questions||[]).length} questions à rédiger en ligne : votre copie est corrigée immédiatement, question par question, avec les mots-clés attendus, le corrigé rédigé, la note sur 20 et un renvoi vers le cours. Sujet et corrigé imprimables.</p><button onclick="nav('bacblanc')">Faire le bac blanc</button></div><div class="card" style="border-left:5px solid var(--pr);margin-top:10px"><b>Épreuves importées : sujet, 3 h 30 surveillées, dossier corrigé</b><p class="mu" style="margin:.3em 0">Votre enseignant dépose un sujet et son corrigé : composez-le dans le site pendant 3 h 30, avec surveillance anti-triche, puis téléchargez le dossier complet (copie, note sur 20, corrigé, commentaires, rapport de surveillance).</p><button onclick="nav('eleves')">Ouvrir l'espace élèves</button></div><div class="card" style="border-left:5px solid var(--ac);margin-top:10px"><b>Répertoire NSI : 58 sites vérifiés</b><p class="mu" style="margin:.3em 0">Cours, annales corrigées, sujets de l'épreuve pratique, fiches de révision, vidéos, outils Python et assistant IA : les ressources de référence, classées par usage et cherchables.</p><button onclick="sjTab='dir';nav('sujets')">Ouvrir le répertoire</button></div><div class="sec-t"><h3>Devoirs et corrigés</h3><a class="mu" style="cursor:pointer" onclick="nav('devoirs')">Tout voir →</a></div><div class="grid">${DEVOIRS.slice(0,3).map(d=>`<div class="card cc" onclick="nav('devoirs')"><span class="n">${esc(d.kind)}</span><b>${esc(d.title)}</b><small>${esc(d.summary||"")}</small><br><span class="tag">${esc(d.duration||"")}</span> <span class="cor-badge">✅ Corrigé</span></div>`).join("")}</div>`:""}
  <div class="sec-t"><h3>Comment ça marche ?</h3></div>
  <div class="steps"><div class="card"><div class="ic">📖</div><b>1. Comprendre</b><p>Lisez le cours : définitions, exemples et erreurs fréquentes, avec le code mis en forme.</p></div><div class="card"><div class="ic">🧩</div><b>2. S'entraîner</b><p>Exercices interactifs : Python, SQL, algorithmes à compléter, piles, arbres et graphes à manipuler. Correction immédiate.</p></div><div class="card"><div class="ic">🎯</div><b>3. Se tester</b><p>Sujets de bac corrigés par thème, annales officielles par session, puis devoirs à rendre en ligne et suivi de votre progression.</p></div></div>
  ${nc?`<div class="sec-t"><h3>Les cours</h3><a class="mu" style="cursor:pointer" onclick="nav('cours')">Tout voir →</a></div><div class="grid">${cs.slice(0,6).map((x,k)=>`<div class="card cc" onclick="openCourse('${x.id}')"><span class="n">Chapitre ${k+1}</span><b>${esc(x.title)}</b><small>${esc(x.summary||"")}</small><br><span class="tag">${LV[x.level]}</span></div>`).join("")}</div>`:""}`},login:async()=>`<div class="auth"><h2>Bienvenue 👋</h2><p class="mu">Connectez-vous pour faire les exercices, suivre votre progression et rendre vos devoirs.</p><div class="card"><label>Nom complet (à renseigner pour créer un compte)</label><input id="nm"><label>Email</label><input id="em" type="email"><label>Mot de passe (8 caractères min.)</label><input id="pw" type="password">
@@ -526,7 +527,7 @@ devoirs:async()=>{
 simulateur:vueSimulateur,
 bacblanc:vueBacblanc,
 eleves:vueEleves,
-sujets:async()=>{if(sjTab=="an")return sjHead()+await annalesHtml();if(sjTab=="res")return sjHead()+ressourcesHtml();const [a,c]=await Promise.all([sb.from("assignments").select("id,title,statement,grading_scheme,level").eq("kind","sujet_bac").eq("published",true).order("title"),sb.from("corrections").select("*")]);if(a.error)throw a.error;
+sujets:async()=>{if(sjTab=="an")return sjHead()+await annalesHtml();if(sjTab=="res")return sjHead()+ressourcesHtml();if(sjTab=="dir")return sjHead()+repertoireHtml();const [a,c]=await Promise.all([sb.from("assignments").select("id,title,statement,grading_scheme,level").eq("kind","sujet_bac").eq("published",true).order("title"),sb.from("corrections").select("*")]);if(a.error)throw a.error;
  SUJ=a.data.map(x=>{const m=x.title.match(/^\[([^\]]+)\]\s*(.*)$/);return {...x,th:m?m[1]:"Autres",ti:m?m[2]:x.title,pts:(x.grading_scheme||[]).reduce((s,q)=>s+q.pts,0),co:(c.data||[]).find(y=>y.assignment_id==x.id)}});
  TH=["Tous",...new Set((SUJ.length?SUJ:EXOS).map(x=>x.th))];if(!TH.includes(thm))thm="Tous";
  const cnt=x=>x=="Tous"?(SUJ.length||EXOS.length):(SUJ.length?SUJ:EXOS).filter(y=>y.th==x).length;
@@ -836,7 +837,7 @@ const EXOS=[
 {id:"st22",kind:"short",th:"Recherche textuelle",title:"Recherche textuelle naïve",statement:"Combien de comparaisons effectue la recherche naïve du motif « ab » dans le texte « aab » ? (un nombre)",data:{answers:["4"]},explanation:"Position 0 : a = a puis a ≠ b (2 comparaisons) ; position 1 : a = a, b = b, motif trouvé (2 comparaisons) : 4 au total."}
 ];
 const sjHead=()=>{const tb=(k,l)=>`<button role="tab" aria-selected="${sjTab==k}" class="${sjTab==k?"on":""}" onclick="sjTab='${k}';go()">${l}</button>`;
- return `<h2>Sujets & corrigés du bac</h2><div class="seg" role="tablist" aria-label="Sujets et corrigés">${tb("ex","🧠 Exercices corrigés par thème")+tb("an","🏛️ Annales officielles")+tb("res","🔗 Ressources partenaires")}</div>`};
+ return `<h2>Sujets & corrigés du bac</h2><div class="seg" role="tablist" aria-label="Sujets et corrigés">${tb("ex","🧠 Exercices corrigés par thème")+tb("an","🏛️ Annales officielles")+tb("res","🔗 Ressources partenaires")+tb("dir","🧭 Répertoire NSI")}</div>`};
 const okUrl=u=>/^https?:\/\//i.test(String(u||""))?u:"#";
 const lk=(u,t,k="")=>`<a class="lk ${k}" href="${esc(okUrl(u))}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 /* ---- détection des thèmes d'une épreuve (pour les filtres) ---- */
@@ -866,13 +867,59 @@ function ressourcesHtml(){
  ${annees.map(table).join("")}
  <div class="legal"><b>Sources et droits.</b> Sujets officiels © Ministère de l'Éducation nationale. Cette page renvoie vers des sites tiers : <a href="https://pixees.fr/informatiquelycee/term/suj_bac/index.html" target="_blank" rel="noopener noreferrer">Pixees</a>, <a href="https://eduscol.education.gouv.fr/5199/annales-des-epreuves-du-baccalaureat-des-voies-generale-et-technologique" target="_blank" rel="noopener noreferrer">Éduscol</a>, <a href="https://math93.com/index.php/annales-du-bac/annales-spe-nsi/annales-du-bac-nsi-epreuve-ecrite-2025" target="_blank" rel="noopener noreferrer">Math93</a>, <a href="https://kxs.fr/sujets/terminale-ecrit" target="_blank" rel="noopener noreferrer">kxs.fr</a>, <a href="https://toutmonexam.fr/" target="_blank" rel="noopener noreferrer">ToutMonExam</a>, <a href="https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/" target="_blank" rel="noopener noreferrer">NSI Meyroneinc</a>, <a href="https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/" target="_blank" rel="noopener noreferrer">Cours-NSI</a> et <a href="https://e-nsi.forge.aeif.fr/ecrit/" target="_blank" rel="noopener noreferrer">e-nsi</a>. Les corrigés de tiers ne sont pas relus par l'enseignant.</div>`}
 
+/* ---- Répertoire NSI : les ressources du document de l'enseignant, classées ---- */
+const DIR_CATS=[["cours","📚 Cours et sites de référence","Cours complets, animations et fiches de cours de Terminale."],
+ ["sujets","🏛️ Sujets et corrigés","Annales officielles, banques de sujets et corrigés rédigés."],
+ ["pratique","💻 Épreuve pratique et Python","Sujets de l'épreuve pratique (coefficient 0,5) et outils pour programmer."],
+ ["revisions","🗂️ Fiches de révision","Fiches, programmes de révision et exercices de synthèse."],
+ ["videos","🎬 Vidéos","Cours et corrections de sujets en vidéo."],
+ ["outils","🧰 Outils","Manuels en ligne, éditeurs Python, animations."],
+ ["assistant","🤖 Assistant IA","Assistants conversationnels spécialisés NSI."],
+ ["orientation","🎓 Après le bac","Formations en ligne, certificats et orientation."]];
+let dirQ="",dirCat="Tous";
+function dirFiltre(){const D=window.RESSOURCES_DATA||{};const q=dirQ.trim().toLowerCase();
+ return DIR_CATS.flatMap(([k,titre])=> (DIR_CATS.length?D[k]||[]:[]).filter(r=>
+   (dirCat==="Tous"||dirCat===titre)&&(!q||(r.nom+" "+r.desc+" "+(r.tags||[]).join(" ")).toLowerCase().includes(q)))
+   .map(r=>({...r,cat:titre})));}
+function dirSetQ(v){dirQ=v||"";const L=dirFiltre();
+ const z=document.getElementById("dir-res");if(z)z.innerHTML=dirListe(L);
+ const c=document.getElementById("dir-cnt");if(c){const n=L.length;c.textContent=n+" ressource"+(n>1?"s":"")+" sur "+DIR_CATS.reduce((s,[k])=>s+((window.RESSOURCES_DATA||{})[k]||[]).length,0);}}
+function dirSetCat(c){dirCat=c;go()}
+function dirListe(L){
+ if(!L.length)return `<div class="empty">Aucune ressource ne correspond à cette recherche.</div>`;
+ return `<div class="res-grid">${L.map(r=>`<div class="card res">
+   <div class="res-h"><span class="src-badge">${esc(r.cat.split(" ").slice(1).join(" ")||r.cat)}</span><b>${esc(r.nom)}</b></div>
+   <p class="mu">${esc(r.desc)}</p>
+   <p class="mu"><small>${(r.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}</small></p>
+   <div class="links"><a class="lk" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Ouvrir ↗</a></div>
+ </div>`).join("")}</div>`;}
+function repertoireHtml(){
+ const D=window.RESSOURCES_DATA||{};
+ const total=DIR_CATS.reduce((s,[k])=>s+(D[k]||[]).length,0);
+ if(!total)return `<p class="ko">Répertoire indisponible : le fichier <code>data/ressources.js</code> n'a pas été chargé.</p>`;
+ const L=dirFiltre();
+ return `<h2>Répertoire NSI — les ressources de référence</h2>
+ <p class="mu">Les ${total} sites, vidéos et outils retenus pour la Terminale NSI, classés par usage. Ce répertoire reprend la sitographie fournie par l'enseignant (cours, sujets, épreuve pratique, révisions, vidéos, assistant IA, orientation) : chaque lien est vérifié et décrit en une phrase.</p>
+ <div class="card" style="border-left:5px solid var(--ac)"><b>Par où commencer ?</b>
+  <ol style="margin:.4em 0 0 1.1em"><li><b>Comprendre</b> : un cours au choix (Pixees, Lassus, qkzk), puis les animations pour visualiser les algorithmes.</li>
+  <li><b>S'entraîner</b> : les exercices par thème de ce site, puis les QCM (Zonensi, Maths-Info).</li>
+  <li><b>Se confronter au bac</b> : un sujet d'annale en 3 h 30 (onglet « Annales officielles ») et son corrigé rédigé.</li>
+  <li><b>Seul, bloqué</b> : l'assistant NSI de Pixees, ou le bac blanc corrigé automatiquement de ce site.</li></ol></div>
+ <input type="search" aria-label="Rechercher dans le répertoire" placeholder="🔍 Rechercher un site, une notion, un usage (SQL, fiches, vidéos…)" value="${esc(dirQ)}" oninput="dirSetQ(this.value)">
+ <div class="chips"><b>Catégorie :</b> <button class="chip ${dirCat==="Tous"?"on":""}" onclick="dirSetCat('Tous')">Toutes <small>${total}</small></button>
+ ${DIR_CATS.map(([k,titre])=>{const n=(D[k]||[]).length;return `<button class="chip ${dirCat===titre?"on":""}" onclick="dirSetCat(this.dataset.c)" data-c="${esc(titre)}">${esc(titre)} <small>${n}</small></button>`}).join("")}</div>
+ <p id="dir-cnt" class="mu">${L.length} ressource${L.length>1?"s":""} sur ${total}</p>
+ <div id="dir-res">${dirListe(L)}</div>
+ <div class="legal"><b>Sources.</b> Les contenus restent la propriété de leurs auteurs ; cette page ne fait que renvoyer vers leurs sites. Sélection issue du document de révision de l'enseignant, complétée par les ressources déjà citées dans les cours du site.</div>`;
+}
+
 async function annalesHtml(){let db=[];try{const r=await sb.from("annales").select("*").eq("published",true);if(!r.error)db=r.data||[]}catch(e){}
  const key=x=>[x.annee_bac,x.centre,x.variante||""].join("|"),seen=new Set(db.map(key));
  ANN=[...db,...BUILTIN_ANNALES.filter(x=>!seen.has(key(x)))].sort((a,b)=>(b.annee_bac-a.annee_bac)||String(a.centre).localeCompare(String(b.centre)));
  const ys=["Toutes",...new Set(ANN.map(x=>String(x.annee_bac)))],cs=["Tous",...[...new Set(ANN.map(x=>x.centre))].sort()];
  ANTH=["Tous",...AN_THEMES.filter(k=>ANN.some(x=>anTh(x).includes(k)))];
  if(!ys.includes(anY))anY="Toutes";if(!cs.includes(anC))anC="Tous";if(!ANTH.includes(anT))anT="Tous";
- return `<div class="card" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;border-left:5px solid var(--ac)"><div><b>L’épreuve écrite de NSI</b><br><span class="mu">Durée 3 h 30 · 20 points · 3 exercices indépendants · coefficient 1,5 pour la spécialité (écrit 0,75 · pratique 0,25)</span></div><div class="chips"><span class="chip static">3 h 30</span><span class="chip static">3 exercices</span><span class="chip static">/20</span></div></div>
+ return `<div class="card" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;border-left:5px solid var(--ac)"><div><b>L’épreuve écrite de NSI</b><br><span class="mu">Durée 3 h 30 · 20 points · <b>3 exercices indépendants</b> depuis 2024 · spécialité NSI : coefficient 1,5 pour l'écrit et 0,5 pour l'épreuve pratique</span></div><div class="chips"><span class="chip static">3 h 30</span><span class="chip static">3 exercices</span><span class="chip static">/20</span></div></div>
  <p class="mu">Toutes les épreuves écrites de NSI depuis 2021 : sujets officiels et corrigés. Les fichiers s'ouvrent dans un nouvel onglet ; ils sont hébergés par leurs sites d'origine. Les sujets 2023 et 2026 ci-dessous sont intégrés depuis Meyroneinc et Math93 ; les autres sessions viennent de la base du site.</p>
  <div class="filterbar"><select onchange="anY=this.value;fa()" aria-label="Session du bac">${ys.map(y=>`<option value="${esc(y)}" ${y==anY?"selected":""}>${y=="Toutes"?"Toutes les sessions":"Bac "+esc(y)}</option>`).join("")}</select><select onchange="anC=this.value;fa()" aria-label="Centre">${cs.map(c=>`<option value="${esc(c)}" ${c==anC?"selected":""}>${c=="Tous"?"Tous les centres":esc(c)}</option>`).join("")}</select><input type="search" aria-label="Rechercher un thème, un centre ou une date" placeholder="🔍 Thème, centre, date…" value="${esc(anq)}" oninput="anq=this.value;fa()"></div>
  <div class="chips" id="anchips"><b>Notion :</b> ${ANTH.map((x,i)=>`<button class="chip ${x==anT?"on":""}" onclick="anT=ANTH[${i}];fa()">${esc(x)}</button>`).join("")}</div>

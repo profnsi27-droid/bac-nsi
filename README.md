@@ -47,6 +47,19 @@ python3 tools/build-corrige.py   # tools/bacblanc-questions.js + tools/bacblanc-
 
 Vérifications : `node tests/check.js` (15 pages dont le simulateur, le bac blanc et l'espace élèves, 3 onglets, cours, devoirs, filtre de thèmes, score de l'entraînement, déroulé d'une épreuve du simulateur, correction automatique du bac blanc — copie parfaite, copie vide, réponses partielles, reprise —, espace élèves : découpage d'un sujet importé, corrigé fourni, réponse vague, copie vide, correction indicative, dossier téléchargeable, transfert JSON, liens).
 
+## Répertoire de ressources NSI
+
+L'onglet **🧭 Répertoire NSI** (page *Sujets & corrigés*) rassemble **58 ressources** classées par usage — cours de référence, sujets et corrigés, épreuve pratique et Python, fiches de révision, vidéos, outils, assistant IA, formations après le bac — avec une recherche plein texte et un filtre par catégorie.
+
+La sélection vient du document de révision de l'enseignant (*Révision terminale.pdf* : sitographie, ressources de cours, banques de sujets, épreuve pratique, vidéos, assistant IA, orientation) ; chaque lien est décrit en une phrase et rattaché à un usage. Les données sont dans `data/ressources.js` (une entrée = nom, URL, description, tags) : pour ajouter une ressource, il suffit d'une ligne.
+
+```bash
+python3 tools/verifier-liens.py             # vérifie les 58 liens (HTTP HEAD/GET)
+python3 tools/verifier-liens.py --grep sql  # seulement les ressources concernées
+```
+
+Le script signale les liens qui ne répondent pas (un site peut aussi refuser les clients automatiques : à recontrôler à la main).
+
 ## Base de données (Supabase)
 
 Le site lit ses contenus (cours, exercices, devoirs, notes, sujets importés, copies) dans un projet Supabase ; sans base joignable, il reste utilisable en mode hors ligne (annales intégrées, entraînement express, simulateur, bac blanc, espace élèves en local).
