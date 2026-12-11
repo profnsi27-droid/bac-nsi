@@ -47,6 +47,20 @@ python3 tools/build-corrige.py   # tools/bacblanc-questions.js + tools/bacblanc-
 
 Vérifications : `node tests/check.js` (15 pages dont le simulateur, le bac blanc et l'espace élèves, 3 onglets, cours, devoirs, filtre de thèmes, score de l'entraînement, déroulé d'une épreuve du simulateur, correction automatique du bac blanc — copie parfaite, copie vide, réponses partielles, reprise —, espace élèves : découpage d'un sujet importé, corrigé fourni, réponse vague, copie vide, correction indicative, dossier téléchargeable, transfert JSON, liens).
 
+## Base de données (Supabase)
+
+Le site lit ses contenus (cours, exercices, devoirs, notes, sujets importés, copies) dans un projet Supabase ; sans base joignable, il reste utilisable en mode hors ligne (annales intégrées, entraînement express, simulateur, bac blanc, espace élèves en local).
+
+**Mise en place, une seule fois** :
+
+1. ouvrir le projet Supabase ([bneybxldvafdjpbpbgxt](https://supabase.com/dashboard/project/bneybxldvafdjpbpbgxt)) → **SQL Editor** → **New query** ;
+2. coller le contenu de [`supabase/schema.sql`](supabase/schema.sql) → **Run** (script idempotent, relançable sans risque) ;
+3. se connecter au site avec le compte enseignant, puis, dans **Table Editor → profiles**, mettre `role = 'teacher'` pour ce compte.
+
+Le script crée les 13 tables du site (`profiles`, `courses`, `exercises`, `exercise_results`, `assignments`, `submissions`, `grades`, `corrections`, `classes`, `class_members`, `annales`, `sujets_examens`, `copies_examens`), les règles d'accès (RLS : un élève ne lit que ses propres résultats, l'enseignant gère les contenus), le profil créé automatiquement à l'inscription et le stockage des copies.
+
+**Vérifier l'état de la base** : page **🔧 Outils hors ligne** (compte enseignant) — un encadré indique si la base répond, combien de tables sont accessibles, lesquelles manquent, et le bouton « Tester à nouveau ». Il suffit le plus souvent de relancer le script SQL.
+
 ## Sources des sujets et corrigés
 
 Sujets officiels © Ministère de l'Éducation nationale. Le site ne fait que renvoyer vers les sites d'origine :

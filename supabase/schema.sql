@@ -1,0 +1,312 @@
+-- =====================================================================
+--  Plateforme BAC NSI — schéma complet de la base Supabase
+--  Projet : bneybxldvafdjpbpbgxt (région UE — Irlande), branche principale
+-- ---------------------------------------------------------------------
+--  Mode d'emploi : Supabase → SQL Editor → New query → coller ce fichier
+--  → Run. Le script est idempotent : on peut le relancer sans risque.
+--
+--  Il crée (ou complète) les tables utilisées par le site :
+--    profiles, courses, exercises, exercise_results, assignments,
+--    submissions, grades, corrections, classes, class_members, annales,
+--    sujets_examens (sujets importés par l'enseignant),
+--    copies_examens (copies d'épreuve corrigées).
+--  puis les règles d'accès (RLS), le profil automatique à l'inscription,
+--  le stockage des copies et un jeu de réglages de départ.
+-- =====================================================================
+
+create extension if not exists "pgcrypto";
+
+-- ---------------------------------------------------------------------
+-- 1. Profils (un par compte auth.users)
+-- ---------------------------------------------------------------------
+create table if not exists public.profiles (
+  id          uuid primary key references auth.users(id) on delete cascade,
+  full_name   text,
+  role        text not null default 'student' check (role in ('student', 'teacher')),
+  created_at  timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- 2. Cours
+-- ---------------------------------------------------------------------
+create table if not exists public.courses (
+  id            uuid primary key default gen_random_uuid(),
+  title         text not null,
+  level         text not null default 'terminale',
+  chapter_order int  not null default 99,
+  summary       text,
+  content       text,
+  published     boolean not null default false,
+  created_at    timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- 3. Exercices interactifs et résultats
+-- ---------------------------------------------------------------------
+create table if not exists public.exercises (
+  id          uuid primary key default gen_random_uuid(),
+  course_id   uuid references public.courses(id) on delete set null,
+  title       text not null,
+  kind        text not null default 'qcm' check (kind in ('qcm', 'short', 'code', 'python', 'sql')),
+  statement   text,
+  data        jsonb not null default '{}'::jsonb,
+  explanation text,
+  published   boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index if not exists exercises_course_idx on public.exercises(course_id);
+
+create table if not exists public.exercise_results (
+  student_id      uuid not null references public.profiles(id) on delete cascade,
+  exercise_id     uuid not null references public.exercises(id) on delete cascade,
+  attempts        int  not null default 0,
+  solved          boolean not null default false,
+  last_at         timestamptz,
+  first_solved_at timestamptz,
+  primary key (student_id, exercise_id)
+);
+
+-- ---------------------------------------------------------------------
+-- 4. Devoirs, dépôts et notes
+-- ---------------------------------------------------------------------
+create table if not exists public.assignments (
+  id             uuid primary key default gen_random_uuid(),
+  title          text not null,
+  kind           text not null default 'devoir',
+  level          text,
+  class_id       uuid,
+  statement      text,
+  grading_scheme text,
+  due_at         timestamptz,
+  published      boolean not null default true,
+  created_at     timestamptz not null default now()
+);
+
+create table if not exists public.classes (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.class_members (
+  class_id   uuid not null references public.classes(id) on delete cascade,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (class_id, student_id)
+);
+
+create table if not exists public.submissions (
+  id            uuid primary key default gen_random_uuid(),
+  assignment_id uuid not null references public.assignments(id) on delete cascade,
+  student_id    uuid not null references public.profiles(id) on delete cascade,
+  answers       jsonb not null default '{}'::jsonb,
+  file_path     text,
+  created_at    timestamptz not null default now(),
+  unique (assignment_id, student_id)
+);
+
+create table if not exists public.grades (
+  submission_id uuid primary key references public.submissions(id) on delete cascade,
+  score         numeric(4, 2),
+  comment       text,
+  published     boolean not null default false,
+  updated_at    timestamptz not null default now()
+);
+
+create table if not exists public.corrections (
+  assignment_id uuid primary key references public.assignments(id) on delete cascade,
+  content       text,
+  published     boolean not null default false,
+  updated_at    timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- 5. Annales du bac (catalogue des PDF officiels)
+-- ---------------------------------------------------------------------
+create table if not exists public.annales (
+  id           uuid primary key default gen_random_uuid(),
+  annee_bac    int  not null,
+  centre       text not null,
+  date_epreuve date,
+  variante     text,
+  sujet_url    text,
+  corrections  jsonb not null default '[]'::jsonb,
+  source_url   text,
+  contenu      text,
+  published    boolean not null default true,
+  created_at   timestamptz not null default now()
+);
+create index if not exists annales_session_idx on public.annales(annee_bac desc, centre);
+
+-- ---------------------------------------------------------------------
+-- 6. Sujets importés par l'enseignant (espace élèves, 3 h 30)
+--    `contenu` contient le sujet complet en JSON : énoncés, barème,
+--    corrigé et mots-clés de correction.
+-- ---------------------------------------------------------------------
+create table if not exists public.sujets_examens (
+  id           text primary key,
+  titre        text not null,
+  matiere      text default 'NSI',
+  classe       text,
+  duree        int  default 210,
+  contenu      jsonb not null,
+  publie       boolean not null default false,
+  avec_corrige boolean not null default false,
+  cree         timestamptz not null default now()
+);
+create index if not exists sujets_examens_publie_idx on public.sujets_examens(publie);
+
+-- ---------------------------------------------------------------------
+-- 7. Copies d'épreuve corrigées (note, réponses, surveillance)
+-- ---------------------------------------------------------------------
+create table if not exists public.copies_examens (
+  id          text primary key,
+  sujet       text not null,
+  sujet_titre text,
+  eleve       jsonb,
+  note        numeric(4, 2),
+  methode     text,
+  reponses    jsonb,
+  incidents   jsonb,
+  duree       int,
+  cree        timestamptz not null default now()
+);
+create index if not exists copies_examens_sujet_idx on public.copies_examens(sujet, cree desc);
+
+-- =====================================================================
+--  Règles d'accès (Row Level Security)
+-- =====================================================================
+alter table public.profiles          enable row level security;
+alter table public.courses           enable row level security;
+alter table public.exercises         enable row level security;
+alter table public.exercise_results  enable row level security;
+alter table public.assignments       enable row level security;
+alter table public.classes           enable row level security;
+alter table public.class_members     enable row level security;
+alter table public.submissions       enable row level security;
+alter table public.grades            enable row level security;
+alter table public.corrections       enable row level security;
+alter table public.annales           enable row level security;
+alter table public.sujets_examens    enable row level security;
+alter table public.copies_examens    enable row level security;
+
+-- Est-on enseignant ? (fonction en security definer pour éviter la récursion)
+create or replace function public.est_enseignant()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'teacher');
+$$;
+
+-- Profiles : chacun lit et met à jour le sien ; l'enseignant voit tout.
+drop policy if exists prof_self_read on public.profiles;
+create policy prof_self_read on public.profiles for select using (id = auth.uid() or public.est_enseignant());
+drop policy if exists prof_self_write on public.profiles;
+create policy prof_self_write on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+drop policy if exists prof_self_insert on public.profiles;
+create policy prof_self_insert on public.profiles for insert with check (id = auth.uid());
+
+-- Contenus publics : lecture de ce qui est publié, écriture réservée aux enseignants.
+drop policy if exists courses_read on public.courses;
+create policy courses_read on public.courses for select using (published or public.est_enseignant());
+drop policy if exists courses_write on public.courses;
+create policy courses_write on public.courses for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+drop policy if exists exercises_read on public.exercises;
+create policy exercises_read on public.exercises for select using (published or public.est_enseignant());
+drop policy if exists exercises_write on public.exercises;
+create policy exercises_write on public.exercises for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+drop policy if exists annales_read on public.annales;
+create policy annales_read on public.annales for select using (published or public.est_enseignant());
+drop policy if exists annales_write on public.annales;
+create policy annales_write on public.annales for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+-- Exercices : chaque élève ne voit et n'écrit que ses propres résultats.
+drop policy if exists results_own on public.exercise_results;
+create policy results_own on public.exercise_results for all
+  using (student_id = auth.uid() or public.est_enseignant())
+  with check (student_id = auth.uid() or public.est_enseignant());
+
+-- Devoirs : visibles s'ils sont publiés, gestion par l'enseignant.
+drop policy if exists assignments_read on public.assignments;
+create policy assignments_read on public.assignments for select using (published or public.est_enseignant());
+drop policy if exists assignments_write on public.assignments;
+create policy assignments_write on public.assignments for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+-- Classes et membres : lecture par l'enseignant et par les élèves concernés.
+drop policy if exists classes_read on public.classes;
+create policy classes_read on public.classes for select using (public.est_enseignant() or exists (
+  select 1 from public.class_members m where m.class_id = classes.id and m.student_id = auth.uid()));
+drop policy if exists classes_write on public.classes;
+create policy classes_write on public.classes for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+drop policy if exists members_read on public.class_members;
+create policy members_read on public.class_members for select using (student_id = auth.uid() or public.est_enseignant());
+drop policy if exists members_write on public.class_members;
+create policy members_write on public.class_members for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+-- Dépôts : l'élève voit et dépose le sien, l'enseignant voit tout.
+drop policy if exists submissions_own on public.submissions;
+create policy submissions_own on public.submissions for all
+  using (student_id = auth.uid() or public.est_enseignant())
+  with check (student_id = auth.uid() or public.est_enseignant());
+
+-- Notes et corrections : publiées = visibles par l'élève, gestion par l'enseignant.
+drop policy if exists grades_read on public.grades;
+create policy grades_read on public.grades for select using (published or public.est_enseignant());
+drop policy if exists grades_write on public.grades;
+create policy grades_write on public.grades for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+drop policy if exists corrections_read on public.corrections;
+create policy corrections_read on public.corrections for select using (published or public.est_enseignant());
+drop policy if exists corrections_write on public.corrections;
+create policy corrections_write on public.corrections for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+-- Sujets importés : les élèves lisent les sujets publiés, l'enseignant publie.
+drop policy if exists sujets_read on public.sujets_examens;
+create policy sujets_read on public.sujets_examens for select using (publie or public.est_enseignant());
+drop policy if exists sujets_write on public.sujets_examens;
+create policy sujets_write on public.sujets_examens for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+-- Copies d'épreuve : l'élève dépose la sienne (sans la relire), l'enseignant lit tout.
+drop policy if exists copies_insert on public.copies_examens;
+create policy copies_insert on public.copies_examens for insert with check (auth.uid() is not null);
+drop policy if exists copies_read on public.copies_examens;
+create policy copies_read on public.copies_examens for select using (public.est_enseignant());
+
+-- =====================================================================
+--  Profil créé automatiquement à l'inscription
+-- =====================================================================
+create or replace function public.nouveau_profil()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', new.email))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.nouveau_profil();
+
+-- Rejeu sur une base existante : crée les profils manquants.
+insert into public.profiles (id, full_name)
+select u.id, coalesce(u.raw_user_meta_data->>'full_name', u.email) from auth.users u
+on conflict (id) do nothing;
+
+-- =====================================================================
+--  Stockage des copies déposées (bucket « submissions »)
+-- =====================================================================
+insert into storage.buckets (id, name, public) values ('submissions', 'submissions', false)
+on conflict (id) do nothing;
+
+drop policy if exists submissions_files_own on storage.objects;
+create policy submissions_files_own on storage.objects for all
+  using (bucket_id = 'submissions' and (owner = auth.uid() or public.est_enseignant()))
+  with check (bucket_id = 'submissions' and (owner = auth.uid() or public.est_enseignant()));
+
+-- =====================================================================
+--  Fin. Vérification rapide : les tables doivent apparaître dans
+--  Table Editor ; « Authentication → Users » crée un profil à chaque
+--  inscription ; pour être enseignant :
+--    update public.profiles set role = 'teacher' where full_name ilike '%votre nom%';
+-- =====================================================================
