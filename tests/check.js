@@ -80,6 +80,11 @@ const code = `
   page = "cours"; cur = null; await go();
   const nCard = G("v").innerHTML.split('class="card cc"').length - 1;
   __res("cours liste", nCard === COURS_SEED.length, nCard + " chapitres");
+  // filtre par thème
+  cth = "Bases de données"; await go();
+  const nTh = G("v").innerHTML.split('class="card cc"').length - 1;
+  __res("cours filtre thème", nTh > 0 && nTh < COURS_SEED.length, nTh + " chapitres");
+  cth = "Tous";
   page = "cours"; cur = COURS_SEED[0].id; await go();
   const cv = G("v").innerHTML;
   __res("cours chapitre", /<article>/.test(cv) && cv.split("<h2").length > 3 && /Sources de ce chapitre/.test(cv) && /https:\\/\\//.test(cv), (cv.length) + " octets");
