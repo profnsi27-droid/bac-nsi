@@ -17,6 +17,8 @@ const simulateur = fs.readFileSync(path.join(root, "simulateur.js"), "utf8");
 // bac blanc : données + moteur de correction automatique
 const bacblanc = fs.readFileSync(path.join(root, "data", "bacblanc.js"), "utf8");
 const corrige = fs.readFileSync(path.join(root, "corrige.js"), "utf8");
+// espace élèves : sujets importés, épreuve surveillée, correction, dossier téléchargeable
+const evaluateur = fs.readFileSync(path.join(root, "evaluateur.js"), "utf8");
 
 const els = {};
 const mkEl = (id) =>
@@ -44,15 +46,17 @@ const client = {
 };
 const ctx = {
   console, process, URL, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, Intl,
-  alert() {}, confirm: () => true, scrollTo() {}, addEventListener() {}, localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = v; }, removeItem(k) { delete this._d[k]; } },
+  alert() {}, confirm: () => true, scrollTo() {}, Blob: class { constructor(a) { this.a = a; } }, document_: null, addEventListener() {}, localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = v; }, removeItem(k) { delete this._d[k]; } },
   location: { href: "http://localhost/" },
-  document: { getElementById: mkEl, documentElement: { dataset: {} }, write() {}, createElement: () => ({ click() {}, style: {}, setAttribute() {} }), addEventListener() {}, readyState: "complete" },
+  fetch: async () => ({ ok: false, status: 404, json: async () => ({}), text: async () => "" }),
+  URL: { createObjectURL: () => "blob:test", revokeObjectURL() {} },
+  document: { body: { appendChild() {} }, getElementById: mkEl, documentElement: { dataset: {} }, write() {}, createElement: () => ({ click() {}, style: {}, setAttribute() {} }), addEventListener() {}, readyState: "complete" },
   supabase: { createClient: () => client },
 };
 ctx.window = ctx;
 ctx.mkEl = mkEl;
 vm.createContext(ctx);
-vm.runInContext([annales, cours, devoirs, qcm, simulateur, bacblanc, corrige].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
+vm.runInContext([annales, cours, devoirs, qcm, simulateur, bacblanc, corrige, evaluateur].join("\n;\n") + "\n;\n" + scripts.join("\n;\n"), ctx, { filename: "app.js" });
 
 const results = [];
 const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra });
@@ -154,6 +158,46 @@ const code = `
   __res("bac blanc rendu corrigé", corr.includes("/20") && corr.includes("Corrigé") && corr.includes("Revoir le cours") && corr.split('class="card bb-q').length - 1 === bq.length,
     corr.length + " octets");
   BB.rejouer();
+  // espace élèves : import d'un sujet + corrigé, épreuve surveillée, correction, dossier
+  page = "eleves"; cur = null; await go();
+  __res("espace élèves accueil", /Sujets disponibles/.test(G("ev").innerHTML) && /Comment ça se passe/.test(G("ev").innerHTML));
+  EVAL.import();
+  __res("espace élèves import", /Déposer le sujet/.test(G("ev").innerHTML) && /agent IA/i.test(G("ev").innerHTML));
+  // sujet collé et corrigé collé, puis analyse (publication)
+  const nl = String.fromCharCode(10);
+  const txtSujet = "Exercice 1 — Processus" + nl + "1. (2 points) Décrire les états d'un processus." + nl + "2. (2 points) Expliquer un interblocage." + nl + "Exercice 2 — SQL" + nl + "1. (2 points) Écrire une requête listant les noms des coureurs." + nl + "2. (2 points) Que fait COUNT(*) ?";
+  const txtCor = "1. Un processus est prêt, élu ou bloqué : il attend le processeur ou une ressource." + nl + "2. Interblocage : attente circulaire de ressources entre processus." + nl + "1. SELECT nom FROM coureur;" + nl + "2. COUNT(*) compte le nombre de lignes de la table.";
+  const S1 = EVAL.genererSujet({ titre: "Sujet test", classe: "Term NSI", texteSujet: txtSujet, texteCorrige: txtCor, dureeMin: 210 });
+  __res("espace élèves découpage", S1.questions.length === 4 && S1.bareme_total === 8 && S1.avec_corrige,
+    S1.questions.length + " questions, " + S1.bareme_total + " pts, corrigé " + S1.avec_corrige);
+  const q1 = S1.questions[0], q3 = S1.questions[2];
+  __res("espace élèves corrigé fourni", EVAL.corrigerFourni(q1, q1.answer).score === q1.points && EVAL.corrigerFourni(q1, "aucune idée").score === 0 && EVAL.corrigerFourni(q3, "SELECT nom FROM coureur").statut === "correct",
+    "bonne réponse " + EVAL.corrigerFourni(q1, q1.answer).score + "/" + q1.points);
+  __res("espace élèves réponse vague", EVAL.corrigerFourni(q1, "processus").score < q1.points, EVAL.corrigerFourni(q1, "processus").score + "/" + q1.points);
+  const Sb = EVAL.bilan(S1.questions.map((q) => EVAL.corrigerFourni(q, q.answer)), "corrigé fourni");
+  __res("espace élèves copie parfaite", Sb.note === 20 && Sb.brut === 8, Sb.note + "/20");
+  const Sv = EVAL.bilan(S1.questions.map((q) => EVAL.corrigerFourni(q, "")), "corrigé fourni");
+  __res("espace élèves copie vide", Sv.note === 0);
+  // sans corrigé : correction indicative locale
+  const S2 = EVAL.genererSujet({ titre: "Sans corrigé", texteSujet: txtSujet, texteCorrige: "" });
+  __res("espace élèves sans corrigé", S2.avec_corrige === false && S2.bareme_total === 8 && S2.questions.every((q) => q.keywords.length === 0), S2.bareme_total + " pts (barème du sujet)");
+  const S3 = EVAL.genererSujet({ titre: "Sans barème ni corrigé", texteSujet: "Décrire les états d'un processus." + nl + nl + "Expliquer un interblocage.", texteCorrige: "" });
+  __res("espace élèves barème réparti", S3.avec_corrige === false && S3.bareme_total === 20 && S3.questions.length === 2, S3.questions.length + " questions, " + S3.bareme_total + " pts");
+  __res("espace élèves indicatif", EVAL.corrigerIndicatif(S2.questions[0], "Un processus est prêt, élu ou bloqué : il attend le processeur.").score > 0
+    && EVAL.corrigerIndicatif(S2.questions[0], "").score === 0, "réponse rédigée notée, réponse vide à 0");
+  // dossier téléchargeable : sujet, copie, note, corrigé, surveillance
+  const dossier = EVAL.dossierHTML(S1, { eleve: { nom: "Lovelace", prenom: "Ada", classe: "Term NSI" }, reponses: { [q1.id]: q1.answer }, incidents: [{ heure: "10:02", type: "Copie", desc: "tentative de copie" }], fin: Date.now() }, Sb);
+  __res("espace élèves dossier", /Ada Lovelace/.test(dossier) && dossier.indexOf("/20") >= 0 && /SELECT nom FROM coureur/.test(dossier) && /tentative de copie/.test(dossier) && /Surveillance/.test(dossier),
+    dossier.length + " octets");
+  // export / import d'un sujet (transfert sans base en ligne)
+  const json = JSON.stringify(S1);
+  const retour = JSON.parse(json);
+  __res("espace élèves transfert", retour.questions.length === 4 && retour.questions[0].answer && retour.bareme_total === 8,
+    "export/réimport JSON : " + retour.questions.length + " questions, corrigé " + (retour.avec_corrige ? "oui" : "non"));
+  // minuteur de 3 h 30 et incidents
+  EVAL.etat().sujet = S1;
+  __res("espace élèves durée", S1.duree === 210, S1.duree + " min pour 3 h 30");
+
   // réponses conservées dans le navigateur
   BB.saisir("e1q1", "prêt élu bloqué");
   BB.init();
