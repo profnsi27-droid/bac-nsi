@@ -4,6 +4,7 @@ Cours, exercices et corrigés pour la spécialité **NSI** (Première et Termina
 
 ## Ce que contient le site
 
+- **Deux espaces de niveau distincts** : l’espace **Première** regroupe les chapitres de Première, les exercices liés et le simulateur d’examen ; l’espace **Terminale** regroupe ses cours, exercices, bac blanc, annales et épreuves longues. L’accueil et le menu permettent d’entrer directement dans chaque parcours.
 - **Cours** : **14 chapitres rédigés** (Terminale et rappel de Première) — arbres, graphes, piles et files, POO, récursivité, diviser pour régner et programmation dynamique, SQL, réseaux et routage, processus, sécurité des communications, calculabilité, recherche textuelle, systèmes sur puce, dictionnaires — avec code, encadrés « À retenir », plan, lien d'impression PDF, **sources citées** et renvoi vers les exercices d'entraînement. Les cours publiés dans Supabase prennent le pas ; à défaut, `data/cours.js` fournit le repli. Chaque chapitre a un lien partageable : `index.html#cours=c-sql`.
 - **Sujets & corrigés** : trois onglets
   - *Exercices corrigés par thème* : sujets de type bac publiés par l'enseignant (et, à défaut, les exercices express) filtrables par thème, niveau et mot-clé ;

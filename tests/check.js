@@ -76,6 +76,10 @@ const code = `
     __res("page " + k, v.length > 40 && !fatal, v.length + " octets" + (fatal ? " — ERREUR : " + (v.match(/class="ko">Erreur : ([^<]*)/) || [])[1] : ""));
   }
   me = null; prof = null;
+  page = "premiere"; await go(); const premiereHtml=G("v").innerHTML;
+  __res("parcours Première dédié", /Première NSI/.test(premiereHtml) && /simulateur Première/i.test(premiereHtml) && !/Bac blanc corrigé/.test(premiereHtml));
+  page = "terminale"; await go(); const terminaleHtml=G("v").innerHTML;
+  __res("parcours Terminale dédié", /Terminale NSI/.test(terminaleHtml) && /Bac blanc corrigé/.test(terminaleHtml) && !/Démarrer le simulateur Première/.test(terminaleHtml));
   // onglets des sujets
   page = "sujets";
   for (const t of ["ex", "an", "res"]) { sjTab = t; await go(); __res("onglet sujets " + t, G("v").innerHTML.length > 500); }
