@@ -64,11 +64,7 @@ Le script signale les liens qui ne répondent pas (un site peut aussi refuser le
 
 Le site lit ses contenus (cours, exercices, devoirs, notes, sujets importés, copies) dans un projet Supabase ; sans base joignable, il reste utilisable en mode hors ligne (annales intégrées, entraînement express, simulateur, bac blanc, espace élèves en local).
 
-**Mise en place, une seule fois** :
-
-1. ouvrir le projet Supabase ([bneybxldvafdjpbpbgxt](https://supabase.com/dashboard/project/bneybxldvafdjpbpbgxt)) → **SQL Editor** → **New query** ;
-2. coller le contenu de [`supabase/schema.sql`](supabase/schema.sql) → **Run** (script idempotent, relançable sans risque) ;
-3. se connecter au site avec le compte enseignant, puis, dans **Table Editor → profiles**, mettre `role = 'teacher'` pour ce compte.
+Pour un **nouveau projet Supabase**, ouvrez le SQL Editor et exécutez [`supabase/schema.sql`](supabase/schema.sql). Pour le projet déjà utilisé par le site, appliquez uniquement les migrations de [`supabase/migrations/`](supabase/migrations/) dans l'ordre (ne relancez pas le schéma complet sur une base déjà initialisée). Le flux d'autorisation élève a été appliqué au projet existant par la migration `20261217120000_student_access_approval.sql`. Le compte enseignant existant reste autorisé.
 
 Le script crée les tables du site (dont `profiles`, `access_requests`, les cours, exercices, devoirs et copies), les règles d'accès (RLS), le profil et la demande d'accès automatiquement créés à l'inscription. Les élèves restent bloqués dans les espaces personnels tant que l'enseignant ne les a pas autorisés. Dans **Administration → Demandes d’accès**, l'enseignant peut autoriser ou refuser une demande. Les comptes enseignant existants sont conservés comme approuvés. Les élèves ne peuvent pas modifier eux-mêmes leur rôle ni leur statut d'autorisation.
 

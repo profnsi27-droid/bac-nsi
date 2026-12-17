@@ -256,6 +256,10 @@ create policy annales_write on public.annales for all using (public.est_enseigna
 
 -- Exercices : chaque élève ne voit et n'écrit que ses propres résultats.
 drop policy if exists results_own on public.exercise_results;
+-- Remove earlier project policy names too; permissive RLS policies are OR-combined.
+drop policy if exists "own results insert" on public.exercise_results;
+drop policy if exists "own results read" on public.exercise_results;
+drop policy if exists "own results update" on public.exercise_results;
 create policy results_own on public.exercise_results for all
   using ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant())
   with check ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
@@ -274,18 +278,23 @@ drop policy if exists classes_write on public.classes;
 create policy classes_write on public.classes for all using (public.est_enseignant()) with check (public.est_enseignant());
 
 drop policy if exists members_read on public.class_members;
+drop policy if exists "own memberships read" on public.class_members;
 create policy members_read on public.class_members for select using ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists members_write on public.class_members;
 create policy members_write on public.class_members for all using (public.est_enseignant()) with check (public.est_enseignant());
 
 -- Dépôts : l'élève voit et dépose le sien, l'enseignant voit tout.
 drop policy if exists submissions_own on public.submissions;
+drop policy if exists "own submissions insert" on public.submissions;
+drop policy if exists "own submissions read" on public.submissions;
+drop policy if exists "own submissions update" on public.submissions;
 create policy submissions_own on public.submissions for all
   using ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant())
   with check ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
 
 -- Notes et corrections : publiées = visibles par l'élève, gestion par l'enseignant.
 drop policy if exists grades_read on public.grades;
+drop policy if exists "own published grades" on public.grades;
 create policy grades_read on public.grades for select using (public.est_enseignant() or (published and exists (select 1 from public.submissions s where s.id = grades.submission_id and s.student_id = auth.uid() and public.eleve_autorise())));
 drop policy if exists grades_write on public.grades;
 create policy grades_write on public.grades for all using (public.est_enseignant()) with check (public.est_enseignant());
@@ -340,6 +349,8 @@ insert into storage.buckets (id, name, public) values ('submissions', 'submissio
 on conflict (id) do nothing;
 
 drop policy if exists submissions_files_own on storage.objects;
+drop policy if exists "student read own files" on storage.objects;
+drop policy if exists "student upload own files" on storage.objects;
 create policy submissions_files_own on storage.objects for all
   using (bucket_id = 'submissions' and ((owner = auth.uid() and public.eleve_autorise()) or public.est_enseignant()))
   with check (bucket_id = 'submissions' and ((owner = auth.uid() and public.eleve_autorise()) or public.est_enseignant()));
