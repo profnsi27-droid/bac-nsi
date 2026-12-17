@@ -70,7 +70,16 @@ Le site lit ses contenus (cours, exercices, devoirs, notes, sujets importés, co
 2. coller le contenu de [`supabase/schema.sql`](supabase/schema.sql) → **Run** (script idempotent, relançable sans risque) ;
 3. se connecter au site avec le compte enseignant, puis, dans **Table Editor → profiles**, mettre `role = 'teacher'` pour ce compte.
 
-Le script crée les 13 tables du site (`profiles`, `courses`, `exercises`, `exercise_results`, `assignments`, `submissions`, `grades`, `corrections`, `classes`, `class_members`, `annales`, `sujets_examens`, `copies_examens`), les règles d'accès (RLS : un élève ne lit que ses propres résultats, l'enseignant gère les contenus), le profil créé automatiquement à l'inscription et le stockage des copies.
+Le script crée les tables du site (dont `profiles`, `access_requests`, les cours, exercices, devoirs et copies), les règles d'accès (RLS), le profil et la demande d'accès automatiquement créés à l'inscription. Les élèves restent bloqués dans les espaces personnels tant que l'enseignant ne les a pas autorisés. Dans **Administration → Demandes d’accès**, l'enseignant peut autoriser ou refuser une demande. Les comptes enseignant existants sont conservés comme approuvés. Les élèves ne peuvent pas modifier eux-mêmes leur rôle ni leur statut d'autorisation.
+
+**Activer les e-mails de demande d'accès** (à faire une seule fois) : la fonction Supabase `notify-access-request` envoie une notification à `profnsi27@gmail.com` après la première connexion d'un élève en attente. Elle nécessite un compte Resend, un domaine d'expédition vérifié et sa clé API. Avec Supabase CLI installé et lié au projet :
+
+```bash
+supabase secrets set RESEND_API_KEY=re_votre_cle ACCESS_EMAIL_FROM='BAC NSI <acces@votre-domaine-verifie.tld>'
+supabase functions deploy notify-access-request
+```
+
+Remplacez l'expéditeur par une adresse appartenant à votre domaine vérifié dans Resend. La clé reste uniquement dans les secrets Supabase et n'est jamais intégrée au site. Sans cette configuration, la demande est tout de même enregistrée et visible dans l'administration, mais aucun e-mail ne peut être garanti.
 
 **Vérifier l'état de la base** : page **🔧 Outils hors ligne** (compte enseignant) — un encadré indique si la base répond, combien de tables sont accessibles, lesquelles manquent, et le bouton « Tester à nouveau ». Il suffit le plus souvent de relancer le script SQL.
 

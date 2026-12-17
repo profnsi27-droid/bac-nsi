@@ -91,7 +91,7 @@ const code = `
   __res("score express", /1 \\/ \\d+/.test(G("stScore").textContent), G("stScore").textContent);
   // cours : liste, chapitre, lien direct
   page = "cours"; cur = null; await go();
-  const nCard = G("v").innerHTML.split('class="card cc"').length - 1;
+  const nCard = G("v").innerHTML.split('class="card cc course-card"').length - 1;
   __res("cours liste", nCard === COURS_SEED.length, nCard + " chapitres");
   // filtre par thème
   cth = "Bases de données"; await go();
