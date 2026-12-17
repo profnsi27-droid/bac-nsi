@@ -1,0 +1,3 @@
+-- Historical migration already present in the hosted Supabase project before
+-- this repository began storing migration source files. The live grants were
+-- inspected and are represented in the current schema snapshot.
