@@ -80,6 +80,10 @@ const code = `
   __res("parcours Première dédié", /Première NSI/.test(premiereHtml) && /simulateur Première/i.test(premiereHtml) && !/Bac blanc corrigé/.test(premiereHtml));
   page = "terminale"; await go(); const terminaleHtml=G("v").innerHTML;
   __res("parcours Terminale dédié", /Terminale NSI/.test(terminaleHtml) && /Bac blanc corrigé/.test(terminaleHtml) && !/Démarrer le simulateur Première/.test(terminaleHtml));
+  sjLevel="P";lv="P";sjTab="ex";page="sujets";await go();const sujetsP=G("v").innerHTML;
+  __res("annales filtrées Première", /PARCOURS PREMIÈRE/.test(sujetsP) && /Exercices corrigés — Première/.test(sujetsP) && !/Annales Terminale/.test(sujetsP));
+  sjLevel="T";lv="T";sjTab="an";await go();const sujetsT=G("v").innerHTML;
+  __res("annales réservées Terminale", /PARCOURS TERMINALE/.test(sujetsT) && /Annales Terminale/.test(sujetsT) && /Retour à l’accueil/.test(sujetsT));
   // onglets des sujets
   page = "sujets";
   for (const t of ["ex", "an", "res"]) { sjTab = t; await go(); __res("onglet sujets " + t, G("v").innerHTML.length > 500); }
