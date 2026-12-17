@@ -238,19 +238,22 @@ create policy prof_self_write on public.profiles for update using (id = auth.uid
 drop policy if exists prof_self_insert on public.profiles;
 create policy prof_self_insert on public.profiles for insert with check (id = auth.uid());
 
--- Contenus publics : lecture de ce qui est publié, écriture réservée aux enseignants.
+-- Contenus réservés aux comptes élèves approuvés (ou à l’enseignant).
+drop policy if exists "published courses" on public.courses;
 drop policy if exists courses_read on public.courses;
-create policy courses_read on public.courses for select using (published or public.est_enseignant());
+create policy courses_read on public.courses for select using ((published and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists courses_write on public.courses;
 create policy courses_write on public.courses for all using (public.est_enseignant()) with check (public.est_enseignant());
 
+drop policy if exists "published exercises" on public.exercises;
 drop policy if exists exercises_read on public.exercises;
-create policy exercises_read on public.exercises for select using (published or public.est_enseignant());
+create policy exercises_read on public.exercises for select using ((published and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists exercises_write on public.exercises;
 create policy exercises_write on public.exercises for all using (public.est_enseignant()) with check (public.est_enseignant());
 
+drop policy if exists "annales publiques" on public.annales;
 drop policy if exists annales_read on public.annales;
-create policy annales_read on public.annales for select using (published or public.est_enseignant());
+create policy annales_read on public.annales for select using ((published and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists annales_write on public.annales;
 create policy annales_write on public.annales for all using (public.est_enseignant()) with check (public.est_enseignant());
 
@@ -265,8 +268,10 @@ create policy results_own on public.exercise_results for all
   with check ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
 
 -- Devoirs : visibles s'ils sont publiés, gestion par l'enseignant.
+drop policy if exists "assignments for class" on public.assignments;
+drop policy if exists "public bac subjects" on public.assignments;
 drop policy if exists assignments_read on public.assignments;
-create policy assignments_read on public.assignments for select using (published or public.est_enseignant());
+create policy assignments_read on public.assignments for select using ((published and public.eleve_autorise() and (class_id is null or exists (select 1 from public.class_members m where m.class_id=assignments.class_id and m.student_id=auth.uid()))) or public.est_enseignant());
 drop policy if exists assignments_write on public.assignments;
 create policy assignments_write on public.assignments for all using (public.est_enseignant()) with check (public.est_enseignant());
 
@@ -299,14 +304,15 @@ create policy grades_read on public.grades for select using (public.est_enseigna
 drop policy if exists grades_write on public.grades;
 create policy grades_write on public.grades for all using (public.est_enseignant()) with check (public.est_enseignant());
 
+drop policy if exists "published corrections" on public.corrections;
 drop policy if exists corrections_read on public.corrections;
-create policy corrections_read on public.corrections for select using (published or public.est_enseignant());
+create policy corrections_read on public.corrections for select using ((published and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists corrections_write on public.corrections;
 create policy corrections_write on public.corrections for all using (public.est_enseignant()) with check (public.est_enseignant());
 
 -- Sujets importés : les élèves lisent les sujets publiés, l'enseignant publie.
 drop policy if exists sujets_read on public.sujets_examens;
-create policy sujets_read on public.sujets_examens for select using (publie or public.est_enseignant());
+create policy sujets_read on public.sujets_examens for select using ((publie and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists sujets_write on public.sujets_examens;
 create policy sujets_write on public.sujets_examens for all using (public.est_enseignant()) with check (public.est_enseignant());
 
