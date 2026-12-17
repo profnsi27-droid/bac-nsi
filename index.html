@@ -881,7 +881,6 @@ function ressourcesHtml(){
   card("NSI Meyroneinc — annales 2023","Les 12 sujets 2023 (5 centres, jour 1 et jour 2, sujets zéro) avec les thèmes et les points de chaque exercice, hébergés en PDF.","https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/","2023"),
   card("Cours-NSI (forge Éducation nationale)","Les PDF officiels par année et le document « Thèmes des sujets du bac NSI écrit », publiés sur la forge de l'Éducation nationale.","https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/","Officiel"),
   card("e-nsi — corrections détaillées","Corrections rédigées et commentées des exercices d'écrit, exercice par exercice, avec le code Python expliqué.","https://e-nsi.forge.aeif.fr/","Corrigés"),
-  card("Forum NSI — centralisation des sujets","Fil de discussion qui recense les sujets et les corrigés proposés par la communauté des enseignants de NSI.","https://mooc-forums.inria.fr/moocnsi/t/centralisation-des-sujets-de-baccalaureat/3139","Communauté"),
  ];
  const annees=[...new Set(BUILTIN_ANNALES.map(x=>x.annee_bac))].sort((a,b)=>b-a);
  const row=x=>{const th=(x.contenu||"").split(" | ");return `<tr><td><b>${esc(x.centre)}</b>${x.variante?` <small>(${esc(x.variante)})</small>`:""}</td>${[0,1,2].map(i=>`<td>${esc(th[i]||"—")}</td>`).join("")}<td>${x.sujet_url?lk(x.sujet_url,"📄 Sujet"):'<span class="mu">—</span>'}</td><td>${(x.corrections||[]).length?x.corrections.map(c=>lk(c.u,"✅ "+esc(c.l),"cor")).join(" "):'<span class="mu">à venir</span>'}</td></tr>`};
