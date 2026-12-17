@@ -68,7 +68,8 @@ const code = `
   const pages = Object.keys(VIEW);
   for (const k of pages) {
     page = k; sjTab = "ex";
-    if (k === "progres" || k === "devoirs" || k === "suivi" || k === "admin" || k === "exadmin" || k === "annadmin" || k === "outils") { me = { id: "u1", email: "x@y.z" }; prof = { role: "teacher" }; }
+    me = { id: "u1", email: "x@y.z" }; prof = { role: "student", approved: true };
+    if (k === "progres" || k === "devoirs" || k === "suivi" || k === "admin" || k === "exadmin" || k === "annadmin" || k === "outils") prof = { role: "teacher", approved: true };
     try { await go(); } catch (e) { __res("page " + k, false, "exception : " + e.message); continue; }
     const v = G("v").innerHTML;
     // le bandeau d'erreur global est le seul <p class="ko"> en début de rendu
@@ -76,6 +77,9 @@ const code = `
     __res("page " + k, v.length > 40 && !fatal, v.length + " octets" + (fatal ? " — ERREUR : " + (v.match(/class="ko">Erreur : ([^<]*)/) || [])[1] : ""));
   }
   me = null; prof = null;
+  page = "terminale"; await go();
+  __res("accès bloqué sans compte", /Bienvenue/.test(G("v").innerHTML) && !/Terminale NSI/.test(G("v").innerHTML));
+  me = { id: "u1", email: "x@y.z" }; prof = { role: "student", approved: true };
   page = "premiere"; await go(); const premiereHtml=G("v").innerHTML;
   __res("parcours Première dédié", /Première NSI/.test(premiereHtml) && /simulateur Première/i.test(premiereHtml) && !/Bac blanc corrigé/.test(premiereHtml));
   page = "terminale"; await go(); const terminaleHtml=G("v").innerHTML;
@@ -110,13 +114,12 @@ const code = `
   const cv = G("v").innerHTML;
   __res("cours chapitre", /<article>/.test(cv) && cv.split("<h2").length > 3 && /Sources de ce chapitre/.test(cv) && /https:\\/\\//.test(cv), (cv.length) + " octets");
   __res("cours liens sources https", [...cv.matchAll(/href="([^"]*)"/g)].map(m => m[1]).filter(h => h && !/^https:/.test(h) && h !== "#").length === 0);
-  // devoirs : exercices d?entraînement (sans compte) puis espace élève
-  page = "devoirs"; cur = null; me = null; await go();
-  const nDev = G("v").innerHTML.split('class="card dev"').length - 1;
-  __res("devoirs publics", /Devoirs et notes/.test(G("v").innerHTML) && nDev === DEVOIRS.length, nDev + " devoirs");
-  me = { id: "u1", email: "x@y.z" }; prof = { role: "student" }; page = "devoirs"; await go();
+  // devoirs : contenu bloqué sans compte approuvé
+  page = "devoirs"; cur = null; me = null; prof = null; await go();
+  __res("site bloqué sans compte", /Bienvenue/.test(G("v").innerHTML) && !/Devoirs et notes/.test(G("v").innerHTML));
+  me = { id: "u1", email: "x@y.z" }; prof = { role: "student", approved: true }; page = "devoirs"; await go();
   __res("devoirs espace élève", /Mes notes|Note/.test(G("v").innerHTML) || G("v").innerHTML.length > 500);
-  me = null; prof = null;
+  me = { id: "u1", email: "x@y.z" }; prof = { role: "student", approved: true };
   // simulateur : accueil, examen complet, correction et notation
   page = "simulateur"; cur = null; await go();
   const simAcc = G("sim").innerHTML;
