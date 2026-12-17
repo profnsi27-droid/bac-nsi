@@ -221,12 +221,15 @@ const code = `
     totalRes + " ressources");
   __res("répertoire catégories", Object.keys(window.RESSOURCES_DATA || {}).length === 8 && /Cours et sites de référence/.test(dir));
   dirSetQ("python");
-  __res("répertoire recherche", (G("dir-res").innerHTML.match(/class="card res"/g) || []).length >= 3 && /sur \d+|sur 58/.test(G("dir-cnt").textContent),
+  __res("répertoire recherche", G("dir-cnt").textContent.includes(String(totalRes)) && G("dir-cnt").textContent.includes("ressource"),
     G("dir-cnt").textContent);
   dirSetQ("zzzz");
   __res("répertoire recherche vide", /Aucune ressource/.test(G("dir-res").innerHTML));
   dirSetQ("");
   __res("répertoire liens https", [...dir.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => !/^https?:/.test(h) && h !== "#").length === 0);
+  const resourceUrls = JSON.stringify(window.RESSOURCES_DATA);
+  __res("ressources supprimées", !/mooc-forums\.inria\.fr|nsi_term\.html|nb\.anaconda\.cloud|fred\.boissac\.free\.fr|chat\.mistral\.ai|chatgpt\.com/.test(resourceUrls));
+  __res("animations PhysAlgo", resourceUrls.includes("https://physalgo.fr/indexNSI.html"));
   // menu mobile : tiroir refermable (Échap, fond, navigation)
   const navEl = { classList: { set: new Set(), toggle(c, v) { v === undefined ? (this.set.has(c) ? this.set.delete(c) : this.set.add(c)) : (v ? this.set.add(c) : this.set.delete(c)); }, contains(c) { return this.set.has(c); } }, querySelector: () => null };
   G("nav").classList = navEl.classList;

@@ -83,7 +83,7 @@ Remplacez l'expéditeur par une adresse appartenant à votre domaine vérifié d
 ## Sources des sujets et corrigés
 
 Sujets officiels © Ministère de l'Éducation nationale. Le site ne fait que renvoyer vers les sites d'origine :
-[ToutMonExam](https://toutmonexam.fr/), [Math93](https://www.math93.com/), [NSI Meyroneinc](https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/), [Cours-NSI](https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/), [kxs.fr](https://kxs.fr/sujets/terminale-ecrit), [e-nsi](https://e-nsi.forge.aeif.fr/) et le [Forum NSI](https://mooc-forums.inria.fr/moocnsi/). Les corrigés de tiers ne sont pas relus par l'enseignant.
+[ToutMonExam](https://toutmonexam.fr/), [Math93](https://www.math93.com/), [NSI Meyroneinc](https://nsimeyroneinc.github.io/NSITerm/Annales/2023/EE/), [Cours-NSI](https://cours-nsi.forge.apps.education.fr/terminale/6.Bac/epreuves_ecrites/), [kxs.fr](https://kxs.fr/sujets/terminale-ecrit), [e-nsi](https://e-nsi.forge.aeif.fr/). Les corrigés de tiers ne sont pas relus par l'enseignant.
 
 ## Utilisation
 
