@@ -1,0 +1,3 @@
+-- Historical migration already present in the hosted Supabase project before
+-- this repository began storing migration source files. The maintained schema
+-- snapshot is supabase/schema.sql; this marker preserves the remote version ID.

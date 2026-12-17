@@ -1,0 +1,3 @@
+-- Historical migration already present in the hosted Supabase project before
+-- this repository began storing migration source files. The current annales
+-- schema is included in supabase/schema.sql.

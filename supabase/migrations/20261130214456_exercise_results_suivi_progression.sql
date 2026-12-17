@@ -1,0 +1,3 @@
+-- Historical migration already present in the hosted Supabase project before
+-- this repository began storing migration source files. Current exercise
+-- result policies are documented in supabase/schema.sql and the approval migration.
