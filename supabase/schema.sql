@@ -23,8 +23,31 @@ create table if not exists public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   full_name   text,
   role        text not null default 'student' check (role in ('student', 'teacher')),
+  approved    boolean not null default false,
   created_at  timestamptz not null default now()
 );
+alter table public.profiles add column if not exists approved boolean not null default false;
+
+create table if not exists public.access_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  notified_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.access_requests enable row level security;
+
+create or replace function public.approuver_eleve(eleve_id uuid, autoriser boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.est_enseignant() then raise exception 'Accès réservé à l’enseignant'; end if;
+  update public.profiles set approved = autoriser where id = eleve_id and role = 'student';
+  if not found then raise exception 'Élève introuvable'; end if;
+  update public.access_requests set status = case when autoriser then 'approved' else 'rejected' end where user_id = eleve_id;
+end;
+$$;
+revoke all on function public.approuver_eleve(uuid, boolean) from public;
+grant execute on function public.approuver_eleve(uuid, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 2. Cours
@@ -195,7 +218,19 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'teacher');
 $$;
 
--- Profiles : chacun lit et met à jour le sien ; l'enseignant voit tout.
+create or replace function public.eleve_autorise()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'student' and p.approved);
+$$;
+
+drop policy if exists access_requests_own_read on public.access_requests;
+create policy access_requests_own_read on public.access_requests for select using (user_id = auth.uid() or public.est_enseignant());
+drop policy if exists access_requests_teacher_all on public.access_requests;
+create policy access_requests_teacher_all on public.access_requests for all using (public.est_enseignant()) with check (public.est_enseignant());
+
+-- Profiles : chacun lit son profil ; seuls les champs non privilégiés sont modifiables.
+revoke update on public.profiles from authenticated;
+grant update (full_name) on public.profiles to authenticated;
 drop policy if exists prof_self_read on public.profiles;
 create policy prof_self_read on public.profiles for select using (id = auth.uid() or public.est_enseignant());
 drop policy if exists prof_self_write on public.profiles;
@@ -221,9 +256,13 @@ create policy annales_write on public.annales for all using (public.est_enseigna
 
 -- Exercices : chaque élève ne voit et n'écrit que ses propres résultats.
 drop policy if exists results_own on public.exercise_results;
+-- Remove earlier project policy names too; permissive RLS policies are OR-combined.
+drop policy if exists "own results insert" on public.exercise_results;
+drop policy if exists "own results read" on public.exercise_results;
+drop policy if exists "own results update" on public.exercise_results;
 create policy results_own on public.exercise_results for all
-  using (student_id = auth.uid() or public.est_enseignant())
-  with check (student_id = auth.uid() or public.est_enseignant());
+  using ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant())
+  with check ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
 
 -- Devoirs : visibles s'ils sont publiés, gestion par l'enseignant.
 drop policy if exists assignments_read on public.assignments;
@@ -239,19 +278,24 @@ drop policy if exists classes_write on public.classes;
 create policy classes_write on public.classes for all using (public.est_enseignant()) with check (public.est_enseignant());
 
 drop policy if exists members_read on public.class_members;
-create policy members_read on public.class_members for select using (student_id = auth.uid() or public.est_enseignant());
+drop policy if exists "own memberships read" on public.class_members;
+create policy members_read on public.class_members for select using ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
 drop policy if exists members_write on public.class_members;
 create policy members_write on public.class_members for all using (public.est_enseignant()) with check (public.est_enseignant());
 
 -- Dépôts : l'élève voit et dépose le sien, l'enseignant voit tout.
 drop policy if exists submissions_own on public.submissions;
+drop policy if exists "own submissions insert" on public.submissions;
+drop policy if exists "own submissions read" on public.submissions;
+drop policy if exists "own submissions update" on public.submissions;
 create policy submissions_own on public.submissions for all
-  using (student_id = auth.uid() or public.est_enseignant())
-  with check (student_id = auth.uid() or public.est_enseignant());
+  using ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant())
+  with check ((student_id = auth.uid() and public.eleve_autorise()) or public.est_enseignant());
 
 -- Notes et corrections : publiées = visibles par l'élève, gestion par l'enseignant.
 drop policy if exists grades_read on public.grades;
-create policy grades_read on public.grades for select using (published or public.est_enseignant());
+drop policy if exists "own published grades" on public.grades;
+create policy grades_read on public.grades for select using (public.est_enseignant() or (published and exists (select 1 from public.submissions s where s.id = grades.submission_id and s.student_id = auth.uid() and public.eleve_autorise())));
 drop policy if exists grades_write on public.grades;
 create policy grades_write on public.grades for all using (public.est_enseignant()) with check (public.est_enseignant());
 
@@ -268,7 +312,7 @@ create policy sujets_write on public.sujets_examens for all using (public.est_en
 
 -- Copies d'épreuve : l'élève dépose la sienne (sans la relire), l'enseignant lit tout.
 drop policy if exists copies_insert on public.copies_examens;
-create policy copies_insert on public.copies_examens for insert with check (auth.uid() is not null);
+create policy copies_insert on public.copies_examens for insert with check (public.eleve_autorise());
 drop policy if exists copies_read on public.copies_examens;
 create policy copies_read on public.copies_examens for select using (public.est_enseignant());
 
@@ -281,6 +325,7 @@ begin
   insert into public.profiles (id, full_name)
   values (new.id, coalesce(new.raw_user_meta_data->>'full_name', new.email))
   on conflict (id) do nothing;
+  insert into public.access_requests (user_id) values (new.id) on conflict (user_id) do nothing;
   return new;
 end;
 $$;
@@ -292,6 +337,10 @@ create trigger on_auth_user_created after insert on auth.users
 insert into public.profiles (id, full_name)
 select u.id, coalesce(u.raw_user_meta_data->>'full_name', u.email) from auth.users u
 on conflict (id) do nothing;
+insert into public.access_requests (user_id)
+select p.id from public.profiles p where p.role = 'student'
+on conflict (user_id) do nothing;
+update public.profiles set approved = true where role = 'teacher';
 
 -- =====================================================================
 --  Stockage des copies déposées (bucket « submissions »)
@@ -300,9 +349,11 @@ insert into storage.buckets (id, name, public) values ('submissions', 'submissio
 on conflict (id) do nothing;
 
 drop policy if exists submissions_files_own on storage.objects;
+drop policy if exists "student read own files" on storage.objects;
+drop policy if exists "student upload own files" on storage.objects;
 create policy submissions_files_own on storage.objects for all
-  using (bucket_id = 'submissions' and (owner = auth.uid() or public.est_enseignant()))
-  with check (bucket_id = 'submissions' and (owner = auth.uid() or public.est_enseignant()));
+  using (bucket_id = 'submissions' and ((owner = auth.uid() and public.eleve_autorise()) or public.est_enseignant()))
+  with check (bucket_id = 'submissions' and ((owner = auth.uid() and public.eleve_autorise()) or public.est_enseignant()));
 
 -- =====================================================================
 --  Fin. Vérification rapide : les tables doivent apparaître dans
