@@ -73,8 +73,8 @@ window.RESSOURCES_DATA = {
     { "nom": "Sites animés NSI", "url": "http://fred.boissac.free.fr/AnimsJS/Dariush_Anims/indexNSI.html", "desc": "Animations d'algorithmes (tris, parcours, files) à projeter ou à consulter.", "tags": ["Animations"], "origine": "enseignant" }
   ],
   "assistant": [
-    { "nom": "Chatbot NSI (Pixees)", "url": "https://pixees.fr/informatiquelycee/chatbotNSI/index.html", "desc": "Assistant conversationnel spécialisé NSI : explique une notion, aide à débloquer un exercice.", "tags": ["Assistant", "Aide"], "origine": "enseignant" },
-    { "nom": "Assistant NSI (présentation par David Roche)", "url": "https://www.linkedin.com/posts/david-roche-34b9a024a_assistant-nsi-premi%C3%A8re-et-terminale-activity-7237113779954606083-wHn2/", "desc": "Présentation et mode d'emploi de l'assistant NSI, avec des exemples de questions.", "tags": ["Assistant"], "origine": "enseignant" }
+    { "nom": "Mistral Vibe — assistant conversationnel", "url": "https://chat.mistral.ai/", "desc": "Assistant IA généraliste avec accès gratuit limité. Pour un tutorat NSI, précisez votre niveau et demandez des indices avant la solution ; vérifiez les réponses.", "tags": ["Assistant", "NSI"], "origine": "enseignant" },
+    { "nom": "ChatGPT — assistant conversationnel", "url": "https://chatgpt.com/", "desc": "Assistant IA généraliste. Indiquez Première ou Terminale NSI et demandez une explication progressive ; ses réponses doivent être vérifiées.", "tags": ["Assistant", "NSI"], "origine": "enseignant" }
   ],
   "orientation": [
     { "nom": "FUN MOOC", "url": "https://www.fun-mooc.fr/fr/", "desc": "Cours en ligne gratuits (informatique, algorithmique, données) avec attestation.", "tags": ["Formation", "Certificat"], "origine": "enseignant" },
