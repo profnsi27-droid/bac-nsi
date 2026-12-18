@@ -36,6 +36,9 @@ create table if not exists public.access_requests (
   created_at timestamptz not null default now()
 );
 alter table public.access_requests enable row level security;
+-- Le rôle authenticated a besoin du privilège SQL SELECT avant que RLS
+-- puisse appliquer access_requests_own_read / access_requests_teacher_all.
+grant select on table public.access_requests to authenticated;
 
 create or replace function public.approuver_eleve(eleve_id uuid, autoriser boolean)
 returns void language plpgsql security definer set search_path = public as $$
