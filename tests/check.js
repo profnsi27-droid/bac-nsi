@@ -32,7 +32,7 @@ const mkEl = (id) =>
   });
 
 // Base simulée : tableaux vides, erreurs nulles.
-const DB = { profiles: [], courses: [], assignments: [], exercises: [], annales: [], corrections: [], submissions: [], exercise_results: [], classes: [], class_members: [], grades: [] };
+const DB = { profiles: [], courses: [], assignments: [], exercises: [], annales: [], corrections: [], submissions: [], exercise_results: [], classes: [], class_members: [], grades: [], teaching_resources: [] };
 const builder = (table) => {
   const p = Promise.resolve({ data: DB[table] || [], error: null });
   for (const m of ["select", "insert", "update", "delete", "upsert", "eq", "neq", "order", "limit", "range", "match", "single", "maybeSingle"]) p[m] = () => builder(table);
@@ -44,7 +44,8 @@ const client = {
     signInWithPassword: async () => ({ data: null, error: null }), signUp: async () => ({ data: null, error: null }), signOut: async () => ({}),
   },
   from: (t) => builder(t),
-  storage: { from: () => ({ upload: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: "" }, error: null }) }) },
+  rpc: async () => ({ data: [{ database_bytes: 12000000, storage_bytes: 0, file_count: 0 }], error: null }),
+  storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: "https://signed.example/file" }, error: null }) }) },
 };
 const ctx = {
   console, process, URL, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Math, Date, Intl,
@@ -76,6 +77,8 @@ const code = `
     const fatal = /^<p class="ko">Erreur/.test(v.trim());
     __res("page " + k, v.length > 40 && !fatal, v.length + " octets" + (fatal ? " — ERREUR : " + (v.match(/class="ko">Erreur : ([^<]*)/) || [])[1] : ""));
   }
+  me = { id: "u1", email: "x@y.z" }; prof = { role: "teacher", approved: true }; page = "admin"; await go();
+  __res("admin ressources et jauges", /Stockage Supabase/.test(G("v").innerHTML) && /Base PostgreSQL/.test(G("v").innerHTML) && /Fichiers Supabase Storage/.test(G("v").innerHTML) && /Ressources complémentaires/.test(G("v").innerHTML));
   me = null; prof = null;
   page = "terminale"; await go();
   __res("accès bloqué sans compte", /Bienvenue/.test(G("v").innerHTML) && !/Terminale NSI/.test(G("v").innerHTML));
@@ -84,6 +87,8 @@ const code = `
   __res("parcours Première dédié", /Première NSI/.test(premiereHtml) && /simulateur Première/i.test(premiereHtml) && !/Bac blanc corrigé/.test(premiereHtml));
   page = "terminale"; await go(); const terminaleHtml=G("v").innerHTML;
   __res("parcours Terminale dédié", /Terminale NSI/.test(terminaleHtml) && /Bac blanc corrigé/.test(terminaleHtml) && !/Démarrer le simulateur Première/.test(terminaleHtml));
+  resLevel="T";page="ressources";await go();
+  __res("ressources du parcours Terminale", /Ressources complémentaires — Terminale/.test(G("v").innerHTML) && /Aucune ressource/.test(G("v").innerHTML));
   sjLevel="P";lv="P";sjTab="ex";page="sujets";await go();const sujetsP=G("v").innerHTML;
   __res("annales filtrées Première", /PARCOURS PREMIÈRE/.test(sujetsP) && /Exercices corrigés — Première/.test(sujetsP) && !/Annales Terminale/.test(sujetsP));
   sjLevel="T";lv="T";sjTab="an";await go();const sujetsT=G("v").innerHTML;
