@@ -23,7 +23,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0a1424;--card:#12213a;--tx:#e6eefb;--mu:#94a6c4;--pr:#7db7f5;--soft:#17304f;--bd:#223656;--ok:#4cc27f;--ko:#ef6b6b}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0a1424;--card:#12213a;--tx:#e6eefb;--mu:#94a6c4;--pr:#7db7f5;--soft:#17304f;--bd:#223656;--ok:#4cc27f;--ko:#ef6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,sans-serif;display:flex;min-height:100vh}
-aside{width:230px;background:#0b2e66;color:#fff;padding:16px 10px;position:sticky;top:0;height:100vh;flex:none}
+aside{width:230px;background:#0b2e66;color:#fff;padding:16px 10px;position:sticky;top:0;height:100vh;max-height:100dvh;flex:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(207,227,251,.45) transparent}
 aside h1{font-size:15px;margin:4px 10px 14px}aside a{display:block;padding:9px 12px;color:#cfe3fb;text-decoration:none;border-radius:8px;cursor:pointer}
 aside a.on,aside a:hover{background:#2f8be6;color:#fff}
 main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1000px}
@@ -414,13 +414,13 @@ if(document.readyState==="loading")addEventListener("DOMContentLoaded",boot);els
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(async()=>{me=s?.user||null;prof=null;
  if(me){const {data}=await sb.from("profiles").select("*").eq("id",me.id).single();prof=data}go()},0)});
 
-function menu(){const sec=x=>`<div class="nav-sec">${x}</div>`,it=(p,l)=>`<a class="${p==page?"on":""}" onclick="nav('${p}')">${l}</a>`;
+function menu(){const navEl=$("nav"),oldScroll=navEl?.scrollTop||0;const sec=x=>`<div class="nav-sec">${x}</div>`,it=(p,l)=>`<a class="${p==page?"on":""}" onclick="nav('${p}')">${l}</a>`;
  if(!me||(!T()&&prof?.approved!==true)){$("nav").innerHTML=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>${me?`<div class="card"><b>Accès en attente</b><small>Votre demande doit être approuvée par l’enseignant.</small></div><a onclick="nav('out')">🚪 Se déconnecter</a>`:it("login","🔐 Connexion / inscription élève")}`;return}
  let h=`<h1>🎓 BAC NSI<small>Plateforme pédagogique</small></h1>`+it("accueil","🏠 Accueil")+sec("PARCOURS PREMIÈRE")+it("premiere","📘 Espace Première")+`<a onclick="lvc='P';nav('cours')">📚 Cours Première</a><a onclick="exLevel='P';nav('exercices')">🧩 Exercices Première</a><a onclick="stLevel='P';nav('entrainement')">⚡ Entraînement Première</a><a onclick="resLevel='P';nav('ressources')">📎 Ressources Première</a>`+it("simulateur","🎓 Simulateur Première")+sec("PARCOURS TERMINALE")+it("terminale","🎓 Espace Terminale")+`<a onclick="lvc='T';nav('cours')">📚 Cours Terminale</a><a onclick="exLevel='T';nav('exercices')">🧩 Exercices Terminale</a><a onclick="stLevel='T';nav('entrainement')">⚡ Entraînement Terminale</a><a onclick="resLevel='T';nav('ressources')">📎 Ressources Terminale</a>`+it("bacblanc","✅ Bac blanc Terminale")+it("eleves","🧑‍🎓 Épreuves Terminale (3 h 30)")+`<a class="${page=="sujets"?"on":""}" onclick="sjLevel='T';lv='T';sjTab='an';anY='Toutes';anC='Tous';anq='';anT='Tous';nav('sujets')">📝 Annales Terminale</a>`+sec("ESPACE COMMUN")+it("devoirs","📝 Devoirs et notes")+it("cours","📖 Tous les cours");
  if(me)h+=sec("Mon espace")+it("exercices","🧩 Exercices")+(T()?"":it("progres","📈 Ma progression"))+it("devoirs","📝 Devoirs et notes");
  if(T())h+=sec("Enseignant")+it("suivi","📈 Suivi des élèves")+it("admin","⚙️ Administration")+it("exadmin","🛠️ Gérer les exercices")+it("annadmin","🏛️ Gérer les annales")+it("outils","🔧 Outils hors ligne");
  h+=`<a onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">🌗 Clair / sombre</a>`+(me?it("out","🚪 Déconnexion"):it("login","🔐 Connexion / inscription élève"))+(me?`<div class="who">👤 ${esc(prof?.full_name||me.email||"")}<small>${T()?"Enseignant":"Élève"}</small></div>`:"");
- $("nav").innerHTML=h}
+ navEl.innerHTML=h;navEl.scrollTop=oldScroll;const active=navEl.querySelector("a.on");if(active){const reveal=()=>{const box=navEl.getBoundingClientRect(),item=active.getBoundingClientRect();if(item.top<box.top)navEl.scrollTop-=box.top-item.top;else if(item.bottom>box.bottom)navEl.scrollTop+=item.bottom-box.bottom};if(typeof requestAnimationFrame==="function")requestAnimationFrame(reveal);else setTimeout(reveal,0)}}
 function tg(){
  const ouvrir=!$("nav").classList.contains("open");
  $("nav").classList.toggle("open",ouvrir);$("scrim").classList.toggle("show",ouvrir);
