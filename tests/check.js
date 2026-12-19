@@ -82,6 +82,7 @@ const code = `
   me = null; prof = null;
   page = "terminale"; await go();
   __res("accès bloqué sans compte", /Bienvenue/.test(G("v").innerHTML) && !/Terminale NSI/.test(G("v").innerHTML));
+  __res("limite e-mail affichée en français", /temporairement limitée/.test(authErreurFr("The website has reached its email-sending limit for now. Please wait a while and try creating your account again later.",true)));
   me = { id: "u1", email: "x@y.z" }; prof = { role: "student", approved: true };
   page = "premiere"; await go(); const premiereHtml=G("v").innerHTML;
   __res("parcours Première dédié", /Première NSI/.test(premiereHtml) && /simulateur Première/i.test(premiereHtml) && !/Bac blanc corrigé/.test(premiereHtml));
