@@ -197,16 +197,28 @@ create table if not exists public.sujets_examens (
   matiere      text default 'NSI',
   classe       text,
   duree        int  default 210,
+  code_acces   text unique,
   contenu      jsonb not null,
   publie       boolean not null default false,
   avec_corrige boolean not null default false,
   cree         timestamptz not null default now()
 );
 create index if not exists sujets_examens_publie_idx on public.sujets_examens(publie);
+create unique index if not exists sujets_examens_code_acces_uidx on public.sujets_examens(code_acces) where code_acces is not null;
+
+-- Corrigés conservés séparément : jamais inclus dans le contenu lisible élève.
+create table if not exists public.sujets_examens_corriges (
+  sujet_id text primary key references public.sujets_examens(id) on delete cascade,
+  contenu jsonb not null,
+  modifie timestamptz not null default now()
+);
 
 -- ---------------------------------------------------------------------
 -- 7. Copies d'épreuve corrigées (note, réponses, surveillance)
 -- ---------------------------------------------------------------------
+grant select, insert, update, delete on public.sujets_examens to authenticated;
+grant select, insert, update, delete on public.sujets_examens_corriges to authenticated;
+
 create table if not exists public.copies_examens (
   id          text primary key,
   sujet       text not null,
@@ -217,9 +229,12 @@ create table if not exists public.copies_examens (
   reponses    jsonb,
   incidents   jsonb,
   duree       int,
-  cree        timestamptz not null default now()
+  cree        timestamptz not null default now(),
+  eleve_id    uuid references auth.users(id) on delete set null
 );
 create index if not exists copies_examens_sujet_idx on public.copies_examens(sujet, cree desc);
+grant select on public.copies_examens to authenticated;
+revoke insert, update, delete on public.copies_examens from authenticated;
 
 -- =====================================================================
 --  Règles d'accès (Row Level Security)
@@ -236,6 +251,7 @@ alter table public.grades            enable row level security;
 alter table public.corrections       enable row level security;
 alter table public.annales           enable row level security;
 alter table public.sujets_examens    enable row level security;
+alter table public.sujets_examens_corriges enable row level security;
 alter table public.copies_examens    enable row level security;
 
 -- Est-on enseignant ? (fonction en security definer pour éviter la récursion)
@@ -248,6 +264,43 @@ create or replace function public.eleve_autorise()
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'student' and p.approved);
 $$;
+
+create or replace function public.sujet_exam_par_code(p_code text)
+returns jsonb language plpgsql security definer set search_path = public, auth as $$
+declare sujet public.sujets_examens%rowtype;
+begin
+  if auth.uid() is null or not public.eleve_autorise() then raise exception 'Accès élève non autorisé'; end if;
+  select * into sujet from public.sujets_examens where code_acces=p_code and publie=true;
+  if not found then raise exception 'Code invalide ou sujet indisponible'; end if;
+  return to_jsonb(sujet);
+end; $$;
+revoke all on function public.sujet_exam_par_code(text) from public;
+grant execute on function public.sujet_exam_par_code(text) to authenticated;
+
+create or replace function public.soumettre_copie_exam(p_id text,p_sujet text,p_code_acces text,p_sujet_titre text,p_eleve jsonb,p_reponses jsonb,p_incidents jsonb,p_duree int)
+returns jsonb language plpgsql security definer set search_path = public, auth as $$
+declare sujet_row public.sujets_examens%rowtype; cle jsonb;
+begin
+  if auth.uid() is null or not public.eleve_autorise() then raise exception 'Accès élève non autorisé'; end if;
+  select * into sujet_row from public.sujets_examens where id=p_sujet and code_acces=p_code_acces and publie=true;
+  if not found then raise exception 'Code ou sujet invalide'; end if;
+  insert into public.copies_examens(id,sujet,sujet_titre,eleve,eleve_id,reponses,incidents,duree,cree)
+  values(p_id,p_sujet,p_sujet_titre,p_eleve,auth.uid(),coalesce(p_reponses,'{}'::jsonb),coalesce(p_incidents,'[]'::jsonb),greatest(0,coalesce(p_duree,0)),now());
+  select contenu into cle from public.sujets_examens_corriges where sujet_id=p_sujet;
+  return coalesce(cle,'{}'::jsonb);
+end; $$;
+revoke all on function public.soumettre_copie_exam(text,text,text,text,jsonb,jsonb,jsonb,int) from public;
+grant execute on function public.soumettre_copie_exam(text,text,text,text,jsonb,jsonb,jsonb,int) to authenticated;
+
+create or replace function public.terminer_copie_exam(p_id text,p_note numeric,p_methode text)
+returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'Session requise'; end if;
+  update public.copies_examens set note=greatest(0,least(20,p_note)),methode=p_methode where id=p_id and eleve_id=auth.uid();
+  if not found then raise exception 'Copie introuvable ou non autorisée'; end if;
+end; $$;
+revoke all on function public.terminer_copie_exam(text,numeric,text) from public;
+grant execute on function public.terminer_copie_exam(text,numeric,text) to authenticated;
 
 drop policy if exists access_requests_own_read on public.access_requests;
 create policy access_requests_own_read on public.access_requests for select using (user_id = auth.uid() or public.est_enseignant());
@@ -338,13 +391,14 @@ create policy corrections_write on public.corrections for all using (public.est_
 
 -- Sujets importés : les élèves lisent les sujets publiés, l'enseignant publie.
 drop policy if exists sujets_read on public.sujets_examens;
-create policy sujets_read on public.sujets_examens for select using ((publie and public.eleve_autorise()) or public.est_enseignant());
+create policy sujets_read on public.sujets_examens for select using (public.est_enseignant());
 drop policy if exists sujets_write on public.sujets_examens;
 create policy sujets_write on public.sujets_examens for all using (public.est_enseignant()) with check (public.est_enseignant());
+drop policy if exists sujets_examens_corriges_teacher_only on public.sujets_examens_corriges;
+create policy sujets_examens_corriges_teacher_only on public.sujets_examens_corriges for all using (public.est_enseignant()) with check (public.est_enseignant());
 
--- Copies d'épreuve : l'élève dépose la sienne (sans la relire), l'enseignant lit tout.
+-- Copies d'épreuve : dépôt via RPC authentifiée, lecture réservée aux enseignants.
 drop policy if exists copies_insert on public.copies_examens;
-create policy copies_insert on public.copies_examens for insert with check (public.eleve_autorise());
 drop policy if exists copies_read on public.copies_examens;
 create policy copies_read on public.copies_examens for select using (public.est_enseignant());
 

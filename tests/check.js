@@ -101,6 +101,7 @@ const code = `
   sjTab = "an"; await go();
   __res("annales compteur", /\\d+ épreuve/.test(G("acnt").textContent), G("acnt").textContent);
   __res("annales cartes", G("al").innerHTML.split('class="card ann"').length - 1 > 0, (G("al").innerHTML.split('class="card ann"').length - 1) + " cartes");
+  __res("annales passage chronométré", G("al").innerHTML.includes("Passer ce sujet en 3 h 30") && typeof EVAL.ouvrirAnnale === "function");
   // entraînement : réponse + score
   page = "entrainement"; await go();
   const nEx = G("v").innerHTML.split('class="card exo"').length - 1;
@@ -180,8 +181,10 @@ const code = `
   // espace élèves : import d'un sujet + corrigé, épreuve surveillée, correction, dossier
   page = "eleves"; cur = null; await go();
   __res("espace élèves accueil", /Sujets disponibles/.test(G("ev").innerHTML) && /Comment ça se passe/.test(G("ev").innerHTML));
+  EVAL.importLibre();
+  __res("espace élèves import libre", /Déposer le sujet/.test(G("ev").innerHTML) && /Déposer le corrigé/.test(G("ev").innerHTML) && /Commencer mon examen blanc/.test(G("ev").innerHTML));
   EVAL.import();
-  __res("espace élèves import", /Déposer le sujet/.test(G("ev").innerHTML) && /agent IA/i.test(G("ev").innerHTML));
+  __res("espace enseignant import", G("ev").innerHTML.includes("Code / numéro à communiquer") && G("ev").innerHTML.includes("Publier le sujet + corrigé"));
   // sujet collé et corrigé collé, puis analyse (publication)
   const nl = String.fromCharCode(10);
   const txtSujet = "Exercice 1 — Processus" + nl + "1. (2 points) Décrire les états d'un processus." + nl + "2. (2 points) Expliquer un interblocage." + nl + "Exercice 2 — SQL" + nl + "1. (2 points) Écrire une requête listant les noms des coureurs." + nl + "2. (2 points) Que fait COUNT(*) ?";
