@@ -837,6 +837,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
 
   /* ---------------- rendus ---------------- */
   function afficher() {
+    if (document.body && document.body.classList) document.body.classList.toggle("exam-mode", S.vue === "epreuve");
     const box = A("ev");
     if (!box) return;
     if (S.chargement) { box.innerHTML = `<div class="card ev-load"><span class="spin"></span><b>${esc(S.chargement)}</b><p class="mu">La copie est conservée : ne fermez pas l'onglet.</p></div>`; return; }
