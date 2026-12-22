@@ -182,7 +182,7 @@ const code = `
   page = "eleves"; cur = null; await go();
   __res("espace élèves accueil", /Sujets disponibles/.test(G("ev").innerHTML) && /Comment ça se passe/.test(G("ev").innerHTML));
   EVAL.importLibre();
-  __res("espace élèves import libre", /Déposer le sujet/.test(G("ev").innerHTML) && /Déposer le corrigé/.test(G("ev").innerHTML) && /Commencer mon examen blanc/.test(G("ev").innerHTML));
+  __res("espace élèves import libre", /Choisir le fichier du sujet/.test(G("ev").innerHTML) && /Choisir le fichier du corrigé/.test(G("ev").innerHTML) && /Commencer mon examen blanc/.test(G("ev").innerHTML));
   EVAL.import();
   __res("espace enseignant import", G("ev").innerHTML.includes("Code / numéro à communiquer") && G("ev").innerHTML.includes("Publier le sujet + corrigé"));
   // sujet collé et corrigé collé, puis analyse (publication)

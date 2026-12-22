@@ -316,14 +316,44 @@ const EVAL = (() => {
     throw new Error("Format non reconnu : utilisez PDF, TXT, MD, PY, SQL ou ZIP.");
   }
 
-  /* pdf.js est présent sur le site (visionneuse des annales) : on l'utilise pour
-     extraire le texte page par page ; sinon on renvoie une liste vide. */
+  /* Charge pdf.js à la demande, y compris depuis l'espace élèves : l'import
+     PDF ne dépend pas d'une visionneuse déjà ouverte. Le fichier reste local. */
+  async function chargerPdfJs() {
+    if (window.pdfjsLib && window.pdfjsLib.getDocument) return window.pdfjsLib;
+    if (!window.EV_PDFJS_PROMISE) {
+      window.EV_PDFJS_PROMISE = new Promise((resolve) => {
+        const urls = [
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+          "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+        ];
+        let i = 0;
+        const essai = () => {
+          if (window.pdfjsLib && window.pdfjsLib.getDocument) return resolve(window.pdfjsLib);
+          if (i >= urls.length) return resolve(null);
+          const sc = document.createElement("script");
+          sc.src = urls[i++];
+          sc.onload = () => {
+            if (window.pdfjsLib && window.pdfjsLib.getDocument) {
+              window.EV_PDFJS_WORKER = sc.src.replace("pdf.min.js", "pdf.worker.min.js");
+              resolve(window.pdfjsLib);
+            } else essai();
+          };
+          sc.onerror = essai;
+          document.head.appendChild(sc);
+        };
+        essai();
+        setTimeout(() => resolve(window.pdfjsLib || null), 12000);
+      });
+    }
+    return window.EV_PDFJS_PROMISE;
+  }
   async function extrairePdf(donnees, nom) {
     const res = (window.EV_PDFRES || []).find((r) => r && r.fichier === nom);
     if (res && res.pages) return res.pages;
-    const pdfjs = window.pdfjsLib;
+    const pdfjs = await chargerPdfJs();
     if (!pdfjs || !pdfjs.getDocument) return [];
     try {
+      if (pdfjs.GlobalWorkerOptions && window.EV_PDFJS_WORKER) pdfjs.GlobalWorkerOptions.workerSrc = window.EV_PDFJS_WORKER;
       const doc = await pdfjs.getDocument({ data: new Uint8Array(donnees) }).promise;
       const pages = [];
       for (let i = 1; i <= Math.min(doc.numPages, 40); i++) {
@@ -864,7 +894,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         ${modeProf ? `<label>Code / numéro à communiquer<input id="ev-code-admin" inputmode="numeric" maxlength="8" placeholder="Automatique si vide" value="${esc(val("ev-code-admin", ""))}"></label>` : ""}
       </div>
       <p class="mu"><b>Question par question :</b> numérotez les questions (« 1. », « 2) », « Question 3 — … ») et indiquez le barème entre parenthèses (« (2 points) »), sinon le total sur 20 est réparti également. Un cadre par question dans Word n'est pas nécessaire.</p>
-      <div class="ev-depot" onclick="A('ev-fsujet').click()">📄 Déposer le sujet (PDF, TXT, MD) — ou coller le texte</div>
+      <button type="button" class="ev-depot" onclick="document.getElementById('ev-fsujet').click()">📄 Choisir le fichier du sujet (PDF, TXT, MD)</button>
       <input id="ev-fsujet" type="file" accept=".pdf,.txt,.md,.py,.sql,.zip" hidden onchange="EVAL.fichier(this.files[0],'sujet')">
       <textarea id="ev-tsujet" rows="8" placeholder="Collez ici le sujet si vous n'avez pas de fichier…">${esc(f.sujet ? f.sujet.texte : "")}</textarea>
       ${f.sujet ? `<p class="mu">Fichier chargé : <b>${esc(f.sujet.nom)}</b>${f.sujet.texte ? " (" + f.sujet.texte.length + " caractères reconnus)" : " — aucun texte reconnu : collez le texte ci-dessus."}</p>` : ""}
@@ -873,7 +903,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     </div>
     <div class="card"><h3>2. Le corrigé (facultatif mais recommandé)</h3>
       <p class="mu">Une réponse par numéro de question (« 1. … », « 2. … ») : elle sert de corrigé, de mots-clés et de référence pour l'agent IA.</p>
-      <div class="ev-depot" onclick="A('ev-fcor').click()">📄 Déposer le corrigé (PDF, TXT, MD, ZIP) — ou coller le texte</div>
+      <button type="button" class="ev-depot" onclick="document.getElementById('ev-fcor').click()">📄 Choisir le fichier du corrigé (PDF, TXT, MD, ZIP)</button>
       <input id="ev-fcor" type="file" accept=".pdf,.txt,.md,.py,.sql,.zip" hidden onchange="EVAL.fichier(this.files[0],'corrige')">
       <textarea id="ev-tcor" rows="8" placeholder="1. corrigé de la question 1…&#10;2. corrigé de la question 2…">${esc(f.corrige ? f.corrige.texte : "")}</textarea>
       ${f.corrige ? `<p class="mu">Fichier chargé : <b>${esc(f.corrige.nom)}</b>${f.corrige.texte ? " (" + f.corrige.texte.length + " caractères reconnus)" : " — aucun texte reconnu : collez le texte ci-dessus."}</p>` : ""}
@@ -1061,13 +1091,13 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     if (S.copie) { S.copie.reponses = S.reponses; ecrire(CLE_SESSION, S.copie); }
   }
 
-  function ouvrirAnnale(encodedKey) {
+  async function ouvrirAnnale(encodedKey) {
     if (!A("ev")) {
-      if (typeof nav === "function") {
-        nav("eleves");
-        setTimeout(() => A("ev") ? ouvrirAnnale(encodedKey) : alert("Impossible d’ouvrir l’espace d’épreuve. Vérifiez votre connexion élève."), 400);
+      if (typeof go === "function" && typeof page !== "undefined") {
+        page = "eleves";
+        await go();
       }
-      return;
+      if (!A("ev")) { alert("Impossible d’ouvrir l’espace d’épreuve. Vérifiez votre connexion élève."); return; }
     }
     try {
       const key = decodeURIComponent(encodedKey);
