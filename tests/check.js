@@ -181,7 +181,7 @@ const code = `
   // espace élèves : import d'un sujet + corrigé, épreuve surveillée, correction, dossier
   page = "eleves"; cur = null; await go();
   __res("espace élèves accueil", /Sujets disponibles/.test(G("ev").innerHTML) && /Comment ça se passe/.test(G("ev").innerHTML));
-  __res("épreuve deux colonnes PDF + copie", __layoutTest);
+  __res("épreuve PDF/copie et navigation masquée", __layoutTest);
   EVAL.importLibre();
   __res("espace élèves import libre", /Choisir le fichier du sujet/.test(G("ev").innerHTML) && /Choisir le fichier du corrigé/.test(G("ev").innerHTML) && /Commencer mon examen blanc/.test(G("ev").innerHTML));
   EVAL.import();
@@ -262,7 +262,7 @@ const code = `
 `;
 ctx.G = mkEl;
 ctx.__res = (name, pass, extra = "") => results.push({ name, pass: !!pass, extra });
-ctx.__layoutTest = /exam-layout/.test(html) && /exam-pdf/.test(evaluateur) && /exam-answers/.test(evaluateur) && /exam-points/.test(evaluateur);
+ctx.__layoutTest = /exam-layout/.test(html) && /exam-pdf/.test(evaluateur) && /exam-answers/.test(evaluateur) && /exam-points/.test(evaluateur) && html.includes("body.exam-mode aside#nav") && evaluateur.includes('classList.toggle("exam-mode"');
 try {
   vm.runInContext(code, ctx, { filename: "check.js" });
 } catch (e) {
