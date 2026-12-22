@@ -42,7 +42,7 @@ const EVAL = (() => {
     { id: "llama3.1", nom: "Ollama local — llama3.1", endpoint: "http://localhost:11434/v1/chat/completions" },
   ];
   const S = {
-    vue: "eleve", sujets: [], sujet: null, copie: null,
+    vue: "eleve", modeImport: "libre", sujets: [], sujet: null, copie: null,
     reponses: {}, incidents: [], minuteur: null, selection: null,
     rapport: null, chargement: "", message: "", fichiers: {},
   };
@@ -69,13 +69,18 @@ const EVAL = (() => {
     S.sujets = locaux;
     // synchronisation avec la base du site (si l'enseignant a publié en ligne)
     try {
-      Promise.resolve(sb.from("sujets_examens").select("*").eq("publie", true)).then((r) => {
+      const enseignant = typeof T === "function" && T();
+      Promise.resolve(enseignant ? sb.from("sujets_examens").select("*").eq("publie", true) : { data: [] }).then((r) => {
         const distants = (r && r.data) || [];
         if (!distants.length) return;
         const fusion = [...locaux];
         distants.forEach((d) => {
           const i = fusion.findIndex((x) => x.id === d.id);
-          const objet = { ...(i >= 0 ? fusion[i] : {}), ...d, id: d.id, source_base: true };
+          let contenu = d.contenu || {};
+          if (typeof contenu === "string") { try { contenu = JSON.parse(contenu); } catch (_) { contenu = {}; } }
+          // Le contenu distant est la version publique nettoyée, prioritaire sur
+          // toute copie locale pouvant contenir l'ancien corrigé.
+          const objet = { ...(i >= 0 ? fusion[i] : {}), ...d, ...contenu, id: d.id, avec_corrige: false, source_base: true };
           if (i >= 0) fusion[i] = objet; else fusion.push(objet);
         });
         S.sujets = fusion;
@@ -237,13 +242,35 @@ const EVAL = (() => {
     // base du site (Supabase) : pour retrouver le sujet sur GitHub Pages
     let enLigne = false, erreurBase = "";
     try {
+      const sujetPublic = JSON.parse(JSON.stringify(sujet));
+      // Le corrigé ne doit jamais être inclus dans la ligne lisible par les élèves.
+      sujetPublic.questions = (sujetPublic.questions || []).map((q) => {
+        const copie = { ...q };
+        delete copie.answer;
+        delete copie.keywords;
+        delete copie.groups;
+        return copie;
+      });
+      sujetPublic.avec_corrige = false;
+      sujetPublic.corrige_texte = "";
       const ligne = {
         id: sujet.id, titre: sujet.titre, matiere: sujet.matiere, classe: sujet.classe || null,
-        duree: sujet.duree, contenu: JSON.stringify(sujet), publie: true,
+        duree: sujet.duree, code_acces: sujet.code_acces || null, contenu: sujetPublic, publie: true,
         avec_corrige: sujet.avec_corrige, cree: sujet.cree,
       };
       const r = await sb.from("sujets_examens").upsert(ligne, { onConflict: "id" });
-      enLigne = !r.error; if (r.error) erreurBase = r.error.message || "table sujets_examens absente";
+      if (r.error) throw r.error;
+      if (sujet.avec_corrige) {
+        const secret = await sb.from("sujets_examens_corriges").upsert({
+          sujet_id: sujet.id,
+          contenu: { corrige_texte: sujet.corrige_texte || "", questions: (sujet.questions || []).map((q) => ({ id: q.id, answer: q.answer || "", keywords: q.keywords || [], groups: q.groups || [] })) },
+        }, { onConflict: "sujet_id" });
+        if (secret.error) throw secret.error;
+      } else {
+        const secret = await sb.from("sujets_examens_corriges").delete().eq("sujet_id", sujet.id);
+        if (secret.error) throw secret.error;
+      }
+      enLigne = true;
     } catch (e) { erreurBase = e.message || String(e); }
     chargerSujets();
     S.vue = "eleve";
@@ -585,6 +612,29 @@ const EVAL = (() => {
     const repondues = sujet.questions.filter((q) => String(S.reponses[q.id] || "").trim());
     if (!repondues.length) { alert("Rédigez au moins une réponse avant de remettre la copie."); return; }
     if (!confirm(`Remettre la copie ? ${sujet.questions.length - repondues.length} question(s) sans réponse.\nLa correction est définitive.`)) return;
+    let copieDistanteDeposee = false;
+    if (sujet.source_base) {
+      S.chargement = "Remise définitive et vérification du corrigé…"; afficher();
+      try {
+        const depot = await sb.rpc("soumettre_copie_exam", {
+          p_id: S.copie.id, p_sujet: sujet.id, p_code_acces: sujet.code_acces || "",
+          p_sujet_titre: sujet.titre, p_eleve: S.copie.eleve, p_reponses: S.reponses,
+          p_incidents: S.incidents, p_duree: Math.round((Date.now() - S.copie.debut) / 1000),
+        });
+        if (depot.error) throw depot.error;
+        const cle = depot.data || {};
+        (cle.questions || []).forEach((q) => {
+          const cible = sujet.questions.find((x) => String(x.id) === String(q.id));
+          if (cible) { cible.answer = q.answer || ""; cible.keywords = q.keywords || []; cible.groups = q.groups || []; }
+        });
+        sujet.avec_corrige = sujet.questions.some((q) => q.answer);
+        copieDistanteDeposee = true;
+      } catch (e) {
+        S.chargement = "";
+        S.message = "Remise non confirmée par le serveur : " + (e.message || String(e)) + ". Votre copie reste dans ce navigateur ; réessayez ou contactez l’enseignant.";
+        afficher(); return;
+      }
+    }
     const avecCorrige = sujet.avec_corrige && sujet.questions.some((q) => q.answer);
     S.chargement = "Correction en cours…";
     afficher();
@@ -606,20 +656,24 @@ const EVAL = (() => {
       rapport = bilan(sujet.questions.map((q) => corrigerIndicatif(q, S.reponses[q.id])), "Correction indicative locale");
       note = "Erreur pendant la correction : " + e.message;
     }
+    if (sujet.annale) note = "Annale officielle : la note automatique est seulement indicative (pas de barème machine de correction). L’enseignant reste juge de la note finale.";
     S.rapport = rapport;
     S.copie.terminee = true; S.copie.fin = Date.now();
     S.copie.correction = { note: rapport.note, methode: rapport.methode, appreciation: rapport.appreciation, details: rapport.details.map((d) => ({ id: d.statut, score: d.score, max: d.max, commentaire: d.commentaire || "" })) };
     S.copie.note_corrige = note;
     ecrire(CLE_SESSION, S.copie);
     try {
-      // copie déposée pour l'enseignant (si la base du site est disponible)
-      await Promise.resolve(sb.from("copies_examens").insert({
-        id: S.copie.id, sujet: sujet.id, sujet_titre: sujet.titre, eleve: S.copie.eleve,
-        note: rapport.note, methode: rapport.methode,
-        reponses: JSON.stringify(S.reponses), incidents: JSON.stringify(S.incidents),
-        duree: Math.round((Date.now() - S.copie.debut) / 1000), cree: new Date().toISOString(),
-      }));
-    } catch (e) {}
+      if (copieDistanteDeposee) {
+        const maj = await sb.rpc("terminer_copie_exam", { p_id: S.copie.id, p_note: rapport.note, p_methode: rapport.methode });
+        if (maj.error) throw maj.error;
+      }
+      // Les examens libres restent uniquement dans le navigateur ; les copies
+      // d'un sujet publié sont persistées par les RPC ci-dessus.
+    } catch (e) {
+      S.copie.erreur_depot = e && e.message ? e.message : "Base indisponible";
+      S.copie.note_corrige = [S.copie.note_corrige, "Attention : la note n'a pas pu être confirmée dans la base élèves. Téléchargez le dossier et contactez votre enseignant. " + S.copie.erreur_depot].filter(Boolean).join(" ");
+      ecrire(CLE_SESSION, S.copie);
+    }
     S.chargement = "";
     S.vue = "resultat";
     afficher();
@@ -766,8 +820,11 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     const mesClasses = [...new Set(sujets.map((s) => s.classe).filter(Boolean))];
     return `<div class="ev-entete">
       <div><span class="tag">Espace élève</span><span class="tag">Épreuve de ${esc("3 h 30")}</span><span class="tag">Correction automatique</span></div>
-      <div class="ev-actions"><button class="sec" onclick="A('ev-fjson').click()">📥 Importer un sujet (.json)</button></div></div>
+      <div class="ev-actions"><button onclick="EVAL.importLibre()">📄 Importer sujet + corrigé (entraînement libre)</button>
+      ${typeof T === "function" && T() ? `<button class="sec" onclick="EVAL.importProf()">🧑‍🏫 Publier un sujet (enseignant)</button>` : ""}
+      <button class="sec" onclick="A('ev-fjson').click()">📥 Importer un sujet (.json)</button></div></div>
     <input id="ev-fjson" type="file" accept=".json,application/json" hidden onchange="EVAL.importerJson(this.files[0])">
+    <div class="card" style="margin:12px 0"><b>Accès à une épreuve de l’enseignant</b><div class="ev-actions"><input id="ev-code-sujet" inputmode="numeric" maxlength="8" placeholder="Code / numéro du sujet" style="max-width:220px"><button class="sec" onclick="EVAL.ouvrirParCode()">Rechercher le sujet</button></div><small class="mu">Le code est fourni par l’enseignant. Il sert à retrouver le sujet, pas à remplacer les règles de confidentialité de la plateforme.</small></div>
     ${S.message ? `<div class="card ev-message">${esc(S.message)}</div>` : ""}
     ${enCours ? `<div class="card ev-reprise"><b>⏱ Une épreuve est en cours : ${esc(enCours.sujet_titre)}</b>
       <p class="mu">Reprise au temps restant. Quitter la page est enregistré comme incident de surveillance.</p>
@@ -778,7 +835,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
           <div><b>${esc(s.titre)}</b><br><small class="mu">${esc(s.matiere)}${s.classe ? " · " + esc(s.classe) : ""} · ${s.questions.length} questions · ${nb(s.bareme_total)} pts · ${esc(s.duree_label || "")}</small></div>
           <div class="ev-sujet-b"><span class="ev-etat ${s.avec_corrige ? "ok" : "warn"}">${s.avec_corrige ? "corrigé fourni" : "sans corrigé"}</span>
             <button onclick="EVAL.ouvrir('${s.id}')">Composer</button></div></div>`).join("")
-          : `<p class="mu">Aucun sujet publié pour l'instant. Votre enseignant importe un sujet et son corrigé : il apparaîtra ici, avec la durée de l'épreuve et la correction automatique.</p>`}
+          : `<p class="mu">Les sujets de l’enseignant ne sont pas affichés en liste. Entrez le code / numéro communiqué par votre enseignant pour ouvrir l’épreuve. Pour un entraînement personnel, importez votre propre sujet et son corrigé.</p>`}
       </div>
       <div class="card ev-regles"><h3>Comment ça se passe</h3>
         <ol>
@@ -794,7 +851,8 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
 
   function vueImport() {
     const f = S.fichiers;
-    return `<div class="ev-entete"><div><span class="tag">Enseignant</span><span class="tag">Import d'un sujet + corrigé</span></div>
+    const modeProf = S.modeImport === "prof";
+    return `<div class="ev-entete"><div><span class="tag">${modeProf ? "Enseignant" : "Entraînement libre"}</span><span class="tag">Import d'un sujet + corrigé</span></div>
       <div class="ev-actions"><button class="sec" onclick="EVAL.retour()">← Retour</button></div></div>
     ${S.message ? `<div class="card ev-message">${esc(S.message)}</div>` : ""}
     <div class="card"><h3>1. Le sujet</h3>
@@ -803,6 +861,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         <label>Matière / niveau<input id="ev-matiere" placeholder="NSI Terminale" value="${esc(val("ev-matiere", "NSI Terminale"))}"></label>
         <label>Classe<input id="ev-classe" placeholder="Term NSI 1 (vide = toutes)" value="${esc(val("ev-classe", ""))}"></label>
         <label>Durée (minutes)<input id="ev-duree" type="number" value="${esc(val("ev-duree", "210"))}"></label>
+        ${modeProf ? `<label>Code / numéro à communiquer<input id="ev-code-admin" inputmode="numeric" maxlength="8" placeholder="Automatique si vide" value="${esc(val("ev-code-admin", ""))}"></label>` : ""}
       </div>
       <p class="mu"><b>Question par question :</b> numérotez les questions (« 1. », « 2) », « Question 3 — … ») et indiquez le barème entre parenthèses (« (2 points) »), sinon le total sur 20 est réparti également. Un cadre par question dans Word n'est pas nécessaire.</p>
       <div class="ev-depot" onclick="A('ev-fsujet').click()">📄 Déposer le sujet (PDF, TXT, MD) — ou coller le texte</div>
@@ -823,9 +882,11 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       <p class="mu">Si un corrigé est fourni, il fait foi. Sinon la copie est corrigée par un agent IA configuré ici (clé gratuite Groq/OpenRouter/Mistral, ou Ollama en local) ; sans clé, une correction indicative locale est proposée et l'enseignant valide.</p>
       ${vueConfigIA()}
     </div>
-    <div class="ev-actions"><button onclick="EVAL.publier()">✅ Publier le sujet corrigé pour les élèves</button>
+    <div class="ev-actions">${modeProf
+      ? `<button onclick="EVAL.publier()">✅ Publier le sujet + corrigé en espace enseignant</button>`
+      : `<button onclick="EVAL.lancerLibre()">▶ Commencer mon examen blanc</button>`}
       <button class="sec" onclick="EVAL.exporter()">⬇ Exporter le sujet (.json)</button>
-      <span class="mu">Le fichier .json permet de donner le sujet à une autre machine sans base en ligne.</span></div>`;
+      <span class="mu">${modeProf ? "Communiquez le code affiché après publication. Le corrigé reste séparé du sujet public." : "Import privé dans ce navigateur : le sujet et son corrigé ne sont pas publiés ni envoyés dans la base élèves."}</span></div>`;
   }
 
   function vueConfigIA() {
@@ -851,6 +912,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     </div>
     <div id="ev-alerte" class="ev-alerte"></div>
     <p class="mu">Surveillance active : sortie d'onglet, perte de focus, clic droit, copie et collage sont enregistrés et joints au dossier final. Réponses conservées automatiquement.</p>
+    ${sujet.sujet_url ? `<div class="card"><b>Sujet officiel de l’annale</b><p class="mu">Ouvrez le PDF dans un nouvel onglet. Le chronomètre continue pendant la consultation.</p><a class="lk" href="${esc(lienFiable(sujet.sujet_url) ? sujet.sujet_url : "#")}" target="_blank" rel="noopener noreferrer">📄 Ouvrir le sujet PDF</a></div>` : ""}
     ${exs.map((e) => `<section class="ev-ex"><h3>Exercice ${e}</h3>
       ${sujet.questions.filter((q) => q.ex === e).map((q) => `<div class="card ev-q">
         <div class="ev-qh"><b>Question ${q.num} — ${esc(q.titre || "")}</b><span class="tag">${nb(q.points)} pt${q.points > 1 ? "s" : ""}</span></div>
@@ -874,6 +936,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         <p class="mu">Le dossier téléchargé contient le sujet, vos réponses, la note, le corrigé de chaque question, les commentaires et le rapport de surveillance.</p></div>
     </div>
+    ${sujet.annale && (sujet.corrections || []).length ? `<div class="card"><h3>Corrigés officiels (consultables après remise)</h3><div class="links">${sujet.corrections.map((c) => lienFiable(c.u) ? `<a class="lk cor" href="${esc(c.u)}" target="_blank" rel="noopener noreferrer">✅ ${esc(c.l || "Correction")}</a>` : "").join("")}</div></div>` : ""}
     ${(copie.incidents || []).length ? `<div class="card"><h3>Surveillance de l'épreuve</h3><ul>${copie.incidents.map((x) => `<li><b>${esc(x.heure)}</b> — ${esc(x.type)} : ${esc(x.desc)}</li>`).join("")}</ul></div>` : `<div class="card"><h3>Surveillance de l'épreuve</h3><p class="mu">Aucun incident enregistré.</p></div>`}
     <div class="card"><h3>Détail par question</h3>
       ${sujet.questions.map((q) => { const d = R.details.find((x) => x.id === q.id) || { score: 0, max: q.points, statut: "vide" };
@@ -890,7 +953,45 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
   }
 
   /* ---------------- actions liées à l'interface ---------------- */
-  function importVue() { S.vue = "import"; S.message = ""; afficher(); }
+  function importVue() { S.modeImport = "prof"; S.vue = "import"; S.message = ""; S.fichiers = {}; afficher(); }
+  function importLibre() { S.modeImport = "libre"; S.vue = "import"; S.message = ""; S.fichiers = {}; afficher(); }
+  function importProf() { if (!(typeof T === "function" && T())) { S.message = "Cette action est réservée au compte enseignant."; afficher(); return; } importVue(); }
+  function lancerLibre() {
+    try {
+      if (S.modeImport !== "libre") throw new Error("Utilisez l’espace enseignant pour publier un sujet.");
+      const s = sujetDepuisFormulaire();
+      if (!s.avec_corrige) throw new Error("Pour l’entraînement libre, importez aussi le corrigé. Sans corrigé, demandez un sujet publié par l’enseignant.");
+      s.publie = false; s.source = "Entraînement personnel"; s.source_base = false;
+      const locaux = lire(CLE_SUJETS, []).filter((x) => x.id !== s.id); locaux.push(s); ecrire(CLE_SUJETS, locaux);
+      S.sujet = s;
+      const nom = prompt("Prénom et nom (pour le rapport local) :", "");
+      if (nom === null) return;
+      const [prenom, ...reste] = String(nom).trim().split(/\s+/);
+      nouvelleCopie(s, { prenom: prenom || "", nom: reste.join(" "), classe: s.classe || "" });
+      S.vue = "epreuve"; S.fichiers = {}; brancherSurveillance(true); lancerMinuteur(); afficher();
+    } catch (e) { S.message = e.message || String(e); afficher(); }
+  }
+  async function ouvrirParCode() {
+    const code = String((A("ev-code-sujet") || {}).value || "").trim();
+    if (!code) { alert("Entrez le code / numéro communiqué par l’enseignant."); return; }
+    let sujet = S.sujets.find((x) => x.publie !== false && String(x.code_acces || "") === code);
+    if (!sujet) {
+      S.chargement = "Recherche du sujet…"; afficher();
+      try {
+        const { data, error } = await sb.rpc("sujet_exam_par_code", { p_code: code });
+        if (error) throw error;
+        if (data) {
+          let contenu = data.contenu || {};
+          if (typeof contenu === "string") { try { contenu = JSON.parse(contenu); } catch (_) { contenu = {}; } }
+          sujet = { ...data, ...contenu, id: data.id, code_acces: code, source_base: true, avec_corrige: false };
+          S.sujets.push(sujet);
+        }
+      } catch (e) { S.chargement = ""; S.message = "Recherche impossible : " + (e.message || String(e)); afficher(); return; }
+      S.chargement = "";
+    }
+    if (!sujet) { S.message = "Aucun sujet trouvé pour ce code. Vérifiez le numéro auprès de l’enseignant."; afficher(); return; }
+    ouvrir(sujet.id);
+  }
   function retour() { S.vue = S.copie && !S.copie.terminee ? "epreuve" : "eleve"; afficher(); }
   function retourAccueil() { S.vue = "eleve"; S.rapport = null; S.copie = null; S.sujet = null; chargerSujets(); afficher(); }
 
@@ -924,10 +1025,18 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
 
   async function publierSujet() {
     try {
+      if (!(typeof T === "function" && T())) throw new Error("Seul le compte enseignant peut publier un sujet.");
       const s = sujetDepuisFormulaire();
+      if (!s.avec_corrige) throw new Error("Ajoutez le corrigé de l’enseignant avant la publication de l’épreuve.");
+      const demandeCode = String((A("ev-code-admin") || {}).value || "").trim();
+      if (demandeCode && !/^\d{8}$/.test(demandeCode)) throw new Error("Le code personnalisé doit contenir exactement 8 chiffres.");
+      s.code_acces = demandeCode || String(Math.floor(10000000 + Math.random() * 90000000));
+      s.publie = true;
       S.sujet = s;
-      await publier(s);
-    } catch (e) { S.message = e.message; }
+      const resultat = await publier(s);
+      if (!resultat.enLigne) throw new Error("Publication en ligne échouée : " + (resultat.erreurBase || "base indisponible") + ". Le sujet n'est pas accessible par code.");
+      S.message = `Sujet publié. Code / numéro à communiquer aux élèves : ${s.code_acces}.`;
+    } catch (e) { S.message = e.message || String(e); }
     afficher();
   }
 
@@ -950,6 +1059,42 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
   function saisir(id, v) {
     S.reponses[id] = v;
     if (S.copie) { S.copie.reponses = S.reponses; ecrire(CLE_SESSION, S.copie); }
+  }
+
+  function ouvrirAnnale(encodedKey) {
+    if (!A("ev")) {
+      if (typeof nav === "function") {
+        nav("eleves");
+        setTimeout(() => A("ev") ? ouvrirAnnale(encodedKey) : alert("Impossible d’ouvrir l’espace d’épreuve. Vérifiez votre connexion élève."), 400);
+      }
+      return;
+    }
+    try {
+      const key = decodeURIComponent(encodedKey);
+      const parts = key.split("|");
+      const ann = (typeof ANN !== "undefined" ? ANN : []).find((x) => String(x.annee_bac) === parts[0] && x.centre === parts[1] && String(x.variante || "") === parts.slice(2).join("|"));
+      if (!ann || !ann.sujet_url) throw new Error("Cette annale n’a pas de PDF disponible.");
+      const themes = String(ann.contenu || "").split(/\s*\|\s*/).map((x) => x.trim()).filter(Boolean);
+      const prompts = themes.length ? themes : ["Sujet complet — répondez à l’ensemble des exercices du PDF ouvert ci-dessus."];
+      const questions = prompts.map((txt, i) => ({
+        id: "annq" + (i + 1), num: i + 1, ex: i + 1, titre: txt.replace(/^Ex\s*\d+\s*:\s*/i, "").slice(0, 100),
+        text: txt + "\n\nRédigez ici vos réponses (texte, Python ou SQL). Consultez le PDF officiel ouvert au-dessus.",
+        points: Math.round((20 / prompts.length) * 100) / 100, type: /SQL|Python|programmation|code/i.test(txt) ? "code" : "text", mode: /SQL/i.test(txt) ? "sql" : /Python|programmation/i.test(txt) ? "python" : null,
+      }));
+      const sujet = {
+        id: "annale_" + Date.now().toString(36), titre: `Bac NSI ${ann.annee_bac} — ${ann.centre}${ann.variante ? " — " + ann.variante : ""}`,
+        matiere: "NSI Terminale", classe: "Terminale", duree: 210, duree_label: "3 h 30", bareme_total: 20,
+        questions, avec_corrige: false, publie: false, annale: true, sujet_url: ann.sujet_url,
+        corrections: ann.corrections || [], source: ann.src || "Annale du baccalauréat", cree: new Date().toISOString(),
+      };
+      S.sujets.push(sujet); ecrire(CLE_SUJETS, S.sujets);
+      const nom = prompt("Prénom et nom (pour le rapport de cette annale) :", "");
+      if (nom === null) return;
+      const [prenom, ...reste] = String(nom).trim().split(/\s+/);
+      S.sujet = sujet;
+      nouvelleCopie(sujet, { prenom: prenom || "", nom: reste.join(" "), classe: "Terminale" });
+      S.vue = "epreuve"; brancherSurveillance(true); lancerMinuteur(); afficher();
+    } catch (e) { S.message = e.message || String(e); S.vue = "eleve"; afficher(); }
   }
 
   function ouvrir(id) {
@@ -991,8 +1136,8 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
   }
 
   return {
-    init, import: importVue, retour, retourAccueil, fichier, analyser, publier: publierSujet,
-    enregistrerAgent, testerAgent, saisir, ouvrir, reprendre, abandonner, soumettre,
+    init, import: importVue, importLibre, importProf, lancerLibre, ouvrirParCode, retour, retourAccueil, fichier, analyser, publier: publierSujet,
+    enregistrerAgent, testerAgent, saisir, ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
     telecharger: telechargerDossier, relancer, supprimer, exporter: exporterSujet, importerJson: importerSujetJson,
     // API de test / d'intégration
     decouper, decouperCorrige, genererSujet, corrigerFourni, corrigerIndicatif, bilan,
