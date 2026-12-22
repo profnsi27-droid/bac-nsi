@@ -253,6 +253,7 @@ const EVAL = (() => {
       });
       sujetPublic.avec_corrige = false;
       sujetPublic.corrige_texte = "";
+      if (sujet.pdf_path) sujetPublic.pdf_path = sujet.pdf_path;
       const ligne = {
         id: sujet.id, titre: sujet.titre, matiere: sujet.matiere, classe: sujet.classe || null,
         duree: sujet.duree, code_acces: sujet.code_acces || null, contenu: sujetPublic, publie: true,
@@ -306,7 +307,7 @@ const EVAL = (() => {
       const brut = await f.arrayBuffer();
       const pages = await extrairePdf(brut, f.name);     // pdf.js si disponible
       const tout = (pages || []).map((p) => p.texte).join("\n");
-      if (tout.trim()) return txt(tout);
+      if (tout.trim()) { S.fichiers[cible] = { nom: f.name, texte: tout, binaire: brut }; afficher(); return; }
       S.fichiers[cible] = { nom: f.name, texte: "", binaire: brut };
       S.message = "PDF sans couche texte (scan) : le texte n'a pas pu être extrait. Copiez-collez le sujet, ou utilisez un PDF exporté depuis un traitement de texte.";
       afficher();
@@ -933,6 +934,19 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     const sujet = S.sujet, copie = S.copie;
     if (!sujet || !copie) return vueEleve();
     const exs = [...new Set(sujet.questions.map((q) => q.ex))];
+    const pdfSrc = sujet.pdfSujetUrl || sujet.sujet_url || "";
+    const answers = exs.map((e) => {
+      const questions = sujet.questions.filter((q) => q.ex === e);
+      const total = questions.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+      return `<section class="ev-ex"><h3><span>Exercice ${e}</span><span class="exam-points">${nb(total)} / ${nb(sujet.bareme_total || 20)} pts${sujet.bareme_suggere ? " · suggéré" : ""}</span></h3>
+        ${questions.map((q) => `<div class="card ev-q">
+          <div class="ev-qh"><b>Question ${q.num} — ${esc(q.titre || "")}</b><span class="tag">${nb(q.points)} pt${q.points > 1 ? "s" : ""}</span></div>
+          <p class="ev-enonce">${esc(q.text)}</p>
+          <textarea class="ev-rep ${q.type === "code" ? "code" : ""}" data-qid="${q.id}" rows="${q.type === "code" ? 8 : 5}" spellcheck="false"
+            placeholder="${q.type === "code" ? (q.mode === "sql" ? "SELECT …" : "# votre code Python") : "Rédigez votre réponse…"}"
+            oninput="EVAL.saisir('${q.id}', this.value)">${esc(S.reponses[q.id] || "")}</textarea>
+        </div>`).join("")}</section>`;
+    }).join("");
     return `<div class="ev-barre">
       <div class="ev-barre-l"><b id="ev-timer" class="ev-timer">--:--:--</b>
         <span class="ev-titre">${esc(sujet.titre)} — ${esc(copie.eleve.prenom + " " + copie.eleve.nom)}</span></div>
@@ -941,17 +955,16 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       <div class="ev-prog"><i id="ev-barre" style="width:0%"></i></div>
     </div>
     <div id="ev-alerte" class="ev-alerte"></div>
-    <p class="mu">Surveillance active : sortie d'onglet, perte de focus, clic droit, copie et collage sont enregistrés et joints au dossier final. Réponses conservées automatiquement.</p>
-    ${sujet.sujet_url ? `<div class="card"><b>Sujet officiel de l’annale</b><p class="mu">Ouvrez le PDF dans un nouvel onglet. Le chronomètre continue pendant la consultation.</p><a class="lk" href="${esc(lienFiable(sujet.sujet_url) ? sujet.sujet_url : "#")}" target="_blank" rel="noopener noreferrer">📄 Ouvrir le sujet PDF</a></div>` : ""}
-    ${exs.map((e) => `<section class="ev-ex"><h3>Exercice ${e}</h3>
-      ${sujet.questions.filter((q) => q.ex === e).map((q) => `<div class="card ev-q">
-        <div class="ev-qh"><b>Question ${q.num} — ${esc(q.titre || "")}</b><span class="tag">${nb(q.points)} pt${q.points > 1 ? "s" : ""}</span></div>
-        <p class="ev-enonce">${esc(q.text)}</p>
-        <textarea class="ev-rep ${q.type === "code" ? "code" : ""}" data-qid="${q.id}" rows="${q.type === "code" ? 6 : 3}" spellcheck="false"
-          placeholder="${q.type === "code" ? (q.mode === "sql" ? "SELECT …" : "# votre code Python") : "Votre réponse…"}"
-          oninput="EVAL.saisir('${q.id}', this.value)">${esc(S.reponses[q.id] || "")}</textarea>
-      </div>`).join("")}</section>`).join("")}
-    <div class="ev-actions"><button onclick="EVAL.soumettre()">Remettre la copie</button></div>`;
+    <p class="mu">${esc(sujet.mode_questions || "Barème du sujet")} · réponses sauvegardées automatiquement. La surveillance détecte certaines sorties de page et actions dans le navigateur; elle ne constitue pas un dispositif anti-triche inviolable.</p>
+    <div class="exam-layout">
+      <section class="card exam-pdf"><h3>📄 Sujet PDF</h3>
+        ${pdfSrc && lienFiable(pdfSrc) ? `<iframe src="${esc(pdfSrc)}#toolbar=1&navpanes=1" title="Sujet ${esc(sujet.titre)} en PDF" loading="eager"></iframe><div class="ev-actions"><a class="lk" href="${esc(pdfSrc)}" target="_blank" rel="noopener noreferrer">Ouvrir le PDF dans un nouvel onglet ↗</a></div>` : `<div class="exam-pdf-empty"><div><b>Aucun PDF joint</b><p class="mu">${sujet.pdfSujetUrl ? "Le fichier PDF n’est pas disponible." : "Le sujet est affiché dans les questions à droite."}</p></div></div>`}
+      </section>
+      <div class="exam-answers"><div class="ev-message"><b>Copie d’examen</b> — ${exs.length} exercice(s), ${sujet.questions.length} question(s). Barème total : ${nb(sujet.bareme_total || 20)} points.</div>
+        ${answers}
+        <div class="ev-actions"><button onclick="EVAL.soumettre()">Remettre la copie</button></div>
+      </div>
+    </div>`;
   }
 
   function vueResultat() {
@@ -992,7 +1005,9 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       const s = sujetDepuisFormulaire();
       if (!s.avec_corrige) throw new Error("Pour l’entraînement libre, importez aussi le corrigé. Sans corrigé, demandez un sujet publié par l’enseignant.");
       s.publie = false; s.source = "Entraînement personnel"; s.source_base = false;
-      const locaux = lire(CLE_SUJETS, []).filter((x) => x.id !== s.id); locaux.push(s); ecrire(CLE_SUJETS, locaux);
+      if (S.fichiers.sujet && S.fichiers.sujet.binaire) s.pdfSujetUrl = URL.createObjectURL(new Blob([S.fichiers.sujet.binaire], { type: "application/pdf" }));
+      const locaux = lire(CLE_SUJETS, []).filter((x) => x.id !== s.id);
+      const localPersistant = { ...s }; delete localPersistant.pdfSujetUrl; locaux.push(localPersistant); ecrire(CLE_SUJETS, locaux);
       S.sujet = s;
       const nom = prompt("Prénom et nom (pour le rapport local) :", "");
       if (nom === null) return;
@@ -1014,6 +1029,11 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
           let contenu = data.contenu || {};
           if (typeof contenu === "string") { try { contenu = JSON.parse(contenu); } catch (_) { contenu = {}; } }
           sujet = { ...data, ...contenu, id: data.id, code_acces: code, source_base: true, avec_corrige: false };
+          if (sujet.pdf_path) {
+            const fichier = await sb.storage.from("teaching-resources").createSignedUrl(sujet.pdf_path, 4 * 60 * 60);
+            if (fichier.error) throw fichier.error;
+            sujet.sujet_url = fichier.data.signedUrl;
+          }
           S.sujets.push(sujet);
         }
       } catch (e) { S.chargement = ""; S.message = "Recherche impossible : " + (e.message || String(e)); afficher(); return; }
@@ -1061,6 +1081,14 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       const demandeCode = String((A("ev-code-admin") || {}).value || "").trim();
       if (demandeCode && !/^\d{8}$/.test(demandeCode)) throw new Error("Le code personnalisé doit contenir exactement 8 chiffres.");
       s.code_acces = demandeCode || String(Math.floor(10000000 + Math.random() * 90000000));
+      if (S.fichiers.sujet && S.fichiers.sujet.binaire) {
+        const blob = new Blob([S.fichiers.sujet.binaire], { type: "application/pdf" });
+        if (blob.size > 20 * 1024 * 1024) throw new Error("Le PDF du sujet dépasse la limite de 20 Mo.");
+        const chemin = `exam-papers/${s.id}.pdf`;
+        const depotPDF = await sb.storage.from("teaching-resources").upload(chemin, blob, { upsert: true, contentType: "application/pdf" });
+        if (depotPDF.error) throw new Error("Dépôt du PDF impossible : " + depotPDF.error.message);
+        s.pdf_path = chemin;
+      }
       s.publie = true;
       S.sujet = s;
       const resultat = await publier(s);
@@ -1114,8 +1142,9 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       const sujet = {
         id: "annale_" + Date.now().toString(36), titre: `Bac NSI ${ann.annee_bac} — ${ann.centre}${ann.variante ? " — " + ann.variante : ""}`,
         matiere: "NSI Terminale", classe: "Terminale", duree: 210, duree_label: "3 h 30", bareme_total: 20,
-        questions, avec_corrige: false, publie: false, annale: true, sujet_url: ann.sujet_url,
-        corrections: ann.corrections || [], source: ann.src || "Annale du baccalauréat", cree: new Date().toISOString(),
+        questions, avec_corrige: false, publie: false, annale: true, bareme_suggere: true,
+        mode_questions: "Barème indicatif : total réparti également entre les exercices résumés dans le catalogue",
+        sujet_url: ann.sujet_url, corrections: ann.corrections || [], source: ann.src || "Annale du baccalauréat", cree: new Date().toISOString(),
       };
       S.sujets.push(sujet); ecrire(CLE_SUJETS, S.sujets);
       const nom = prompt("Prénom et nom (pour le rapport de cette annale) :", "");

@@ -92,8 +92,17 @@ pre.code code{font:inherit}
 #ev .ev-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--pr))}
 #ev .ev-alerte{position:fixed;top:14px;left:50%;transform:translate(-50%,-140%);background:var(--ko);color:#fff;padding:10px 18px;border-radius:10px;z-index:60;transition:transform .25s;box-shadow:var(--sh)}
 #ev .ev-alerte.show{transform:translate(-50%,0)}
-#ev .ev-ex h3{margin:16px 0 6px}
+#ev .exam-layout{display:grid;grid-template-columns:minmax(320px,.92fr) minmax(0,1.08fr);gap:14px;align-items:start;margin-top:12px}
+#ev .exam-pdf{position:sticky;top:96px;height:calc(100vh - 110px);min-height:420px;display:flex;flex-direction:column;overflow:hidden}
+#ev .exam-pdf h3{margin:0 0 8px}
+#ev .exam-pdf iframe{width:100%;flex:1;min-height:0;border:1px solid var(--bd);border-radius:8px;background:#fff}
+#ev .exam-pdf-empty{flex:1;display:grid;place-items:center;text-align:center;padding:20px;background:var(--bg);border-radius:8px}
+#ev .exam-answers{min-width:0}
+#ev .exam-answers .ev-ex:first-child h3{margin-top:0}
+#ev .ev-ex h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 6px}
+#ev .exam-points{font-size:.84rem;font-weight:650;color:var(--ac);white-space:nowrap}
 #ev .ev-q{margin:0 0 10px;border-left:4px solid var(--bd)}
+@media(max-width:900px){#ev .exam-layout{grid-template-columns:1fr}#ev .exam-pdf{position:static;height:52vh;min-height:320px}#ev .exam-answers .ev-ex:first-child h3{margin-top:14px}}
 #ev .ev-qh{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 #ev .ev-enonce{margin:.35em 0 0;white-space:pre-wrap}
 #ev textarea.ev-rep{margin-top:8px}
