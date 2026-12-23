@@ -27,8 +27,15 @@ aside{width:230px;background:#0b2e66;color:#fff;padding:16px 10px;position:stick
 aside h1{font-size:15px;margin:4px 10px 14px}aside a{display:block;padding:9px 12px;color:#cfe3fb;text-decoration:none;border-radius:8px;cursor:pointer}
 aside a.on,aside a:hover{background:#2f8be6;color:#fff}
 main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1000px}
-body.exam-mode aside#nav,body.exam-mode #scrim{display:none!important}
+#exam-nav-toggle{display:none}
+body.exam-mode aside#nav{display:block!important;position:fixed;z-index:91;left:0;top:0;bottom:0;width:230px;height:100dvh;max-height:100dvh;transform:translateX(-100%);transition:transform .22s ease;box-shadow:0 0 24px rgba(0,0,0,.28)}
+body.exam-mode.exam-nav-open aside#nav{transform:translateX(0)}
+body.exam-mode #exam-nav-toggle{display:block;position:fixed;z-index:92;left:0;top:50%;transform:translateY(-50%);border-radius:0 9px 9px 0;box-shadow:0 2px 12px rgba(0,0,0,.28);padding:12px 10px}
+body.exam-mode.exam-nav-open #exam-nav-toggle{left:230px}
+body.exam-mode #scrim{display:none!important}
+body.exam-mode.exam-nav-open #scrim{display:block!important;position:fixed;z-index:90;inset:0;background:rgba(0,0,0,.52)}
 body.exam-mode main#v{width:100%;max-width:none;min-height:100vh;padding:12px clamp(12px,2vw,32px) 36px}
+@media(max-width:800px){body.exam-mode aside#nav{width:min(86vw,300px)}body.exam-mode.exam-nav-open #exam-nav-toggle{left:min(86vw,300px)}}
 @media(max-width:800px){main{max-width:none}}h2,h3{color:var(--pr)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:0 0 12px}
 button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;margin:2px}button.sec{background:var(--soft);color:var(--pr)}
@@ -375,6 +382,7 @@ aside a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;wi
 <a class="skip" href="#v">Aller au contenu</a><div id="rp"></div>
 <div class="top"><button class="sec" onclick="tg()" aria-label="Ouvrir le menu" aria-controls="nav" aria-expanded="false">☰</button><b>🎓 BAC NSI</b></div>
 <aside id="nav"></aside><div id="scrim" class="scrim" onclick="tg()"></div>
+<button id="exam-nav-toggle" type="button" aria-label="Afficher ou masquer le menu de navigation" onclick="tg()">☰ Menu</button>
 <main id="v">Chargement…</main>
 <script>
 /* ====== CONFIGURATION (clé publique, sans danger à publier) ====== */
@@ -433,6 +441,15 @@ function menu(){const navEl=$("nav"),oldScroll=navEl?.scrollTop||0;const sec=x=>
  h+=`<a onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">🌗 Clair / sombre</a>`+(me?it("out","🚪 Déconnexion"):it("login","🔐 Connexion / inscription élève"))+(me?`<div class="who">👤 ${esc(prof?.full_name||me.email||"")}<small>${T()?"Enseignant":"Élève"}</small></div>`:"");
  navEl.innerHTML=h;navEl.scrollTop=oldScroll;const active=navEl.querySelector("a.on");if(active){const reveal=()=>{const box=navEl.getBoundingClientRect(),item=active.getBoundingClientRect();if(item.top<box.top)navEl.scrollTop-=box.top-item.top;else if(item.bottom>box.bottom)navEl.scrollTop+=item.bottom-box.bottom};if(typeof requestAnimationFrame==="function")requestAnimationFrame(reveal);else setTimeout(reveal,0)}}
 function tg(){
+ if(document.body?.classList?.contains("exam-mode")){
+  const ouvrir=!document.body.classList.contains("exam-nav-open");
+  document.body.classList.toggle("exam-nav-open",ouvrir);
+  const examToggle=$("exam-nav-toggle");if(examToggle)examToggle.setAttribute("aria-expanded",ouvrir?"true":"false");
+  $("scrim").classList.toggle("show",ouvrir);
+  if(document.body.style)document.body.style.overflow=ouvrir?"hidden":"";
+  if(ouvrir){const b=$("nav").querySelector("a");if(b)b.focus()}
+  return;
+ }
  const ouvrir=!$("nav").classList.contains("open");
  $("nav").classList.toggle("open",ouvrir);$("scrim").classList.toggle("show",ouvrir);
  if(document.body&&document.body.style)document.body.style.overflow=ouvrir?"hidden":"";
