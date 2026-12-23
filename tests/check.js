@@ -68,6 +68,8 @@ const code = `
 (async () => {
   const parsedAnnale = EVAL.parserQuestionsAnnale("Exercice 1 : SQL\\nPartie A : Base pizzeria\\n1. Écrire une requête SELECT pour compter les commandes.\\n2. Filtrer les pizzas livrées.\\nExercice 2 : Algorithmes\\nPartie B\\n1. Définir la fonction récursive LCS.\\n2. Donner la complexité.");
   __res("annale extraction questions/parties et barème par question", !!parsedAnnale && parsedAnnale.questions.length === 4 && parsedAnnale.questions[0].partie.includes("Partie A") && parsedAnnale.questions[2].ex === 2 && Math.abs(parsedAnnale.questions.filter(q => q.ex === 1).reduce((s,q) => s+q.points,0)-10)<0.02);
+  const pdfSeries = segmenterExercicesPDF("Exercice 1 : Arbres\\nParcours infixe et hauteur.\\nExercice 2 : SQL\\nÉcrire une requête SELECT.");
+  __res("PDF série découpé en exercices sélectionnables", pdfSeries.length === 2 && pdfSeries[0].title.includes("Arbres") && pdfSeries[1].text.includes("SELECT") && Math.abs(pdfSeries.reduce((s,x)=>s+x.points,0)-20)<0.02);
   const pages = Object.keys(VIEW);
   for (const k of pages) {
     page = k; sjTab = "ex";
