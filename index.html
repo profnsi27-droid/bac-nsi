@@ -585,8 +585,36 @@ async function vueSeries(){
      teacherHtml=`<div class="card"><h3>Créer une série</h3><label>Nom de la série</label><input id="series-title" placeholder="Ex. Révision algorithmique — série 1"><label>Module / chapitre</label><input id="series-module" placeholder="Ex. Graphes, SQL, arbres…"><label>Choisir les exercices et fixer le barème (points)</label><div class="series-pick">${SERIES_EXERCISES.map(x=>`<label class="card"><input type="checkbox" data-series-pick="${esc(x.id)}"> <b>${esc(x.title)}</b> <small>${esc(x.courses?.title||"Sans module")}</small><input aria-label="Barème ${esc(x.title)}" data-series-points="${esc(x.id)}" type="number" min="0.25" max="20" step="0.25" value="1" style="width:90px"></label>`).join("")||"<p>Aucun exercice interactif de Terminale publié.</p>"}</div><label><input type="checkbox" id="series-publish" checked style="width:auto"> Publier pour les élèves</label><p><button onclick="creerSerie()">Enregistrer la série</button></p></div>`;
    }
  }
- const cards=mine.map(s=>`<article class="card"><h3>${esc(s.title)} <span class="tag">${esc(s.module)}</span></h3><p>${(s.exercise_ids||[]).length} exercice(s) · total ${((s.exercise_ids||[]).reduce((n,x)=>n+(Number(x.points)||1),0)).toFixed(2)} points ${s.published?"· publiée":"· brouillon"}</p>${s.published&&!T()?`<button onclick="choisirSerie('${s.id}')">Choisir les exercices</button>`:""}${T()?`<button class="sec" onclick="publierSerie('${s.id}',${!s.published})">${s.published?"Dépublier":"Publier"}</button> <button class="sec" onclick="voirTentativesSerie('${s.id}')">Voir les copies</button>`:""}</article>`).join("");
- return `<h2>📚 Séries d’exercices — Terminale</h2><p class="mu">Le professeur compose des séries par module à partir des exercices publiés. L’élève choisit ceux qu’il souhaite faire, travaille en mode surveillé, puis reçoit une note et une correction. L’export PDF se fait via Imprimer → Enregistrer en PDF.</p>${teacherHtml}<h3>${T()?"Séries créées":"Choisir un module"}</h3>${cards||`<div class="empty">Aucune série publiée pour le moment.</div>`}`;
+ const cards=mine.map(s=>`<article class="card"><h3>${esc(s.title)} <span class="tag">${esc(s.module)}</span></h3><p>${(s.exercise_ids||[]).length} exercice(s) · total ${((s.exercise_ids||[]).reduce((n,x)=>n+(Number(x.points)||1),0)).toFixed(2)} points ${s.published?"· publiée":"· brouillon"}</p><button class="sec" onclick="telechargerSeriePDF('${s.id}')">⬇ Télécharger la fiche PDF</button> ${s.published&&!T()?`<button onclick="choisirSerie('${s.id}')">Commencer la série</button>`:""}${T()?`<button class="sec" onclick="publierSerie('${s.id}',${!s.published})">${s.published?"Dépublier":"Publier"}</button> <button class="sec" onclick="voirTentativesSerie('${s.id}')">Voir les copies</button>`:""}</article>`).join("");
+ return `<h2>📚 Séries d’exercices — Terminale</h2><p class="mu">Le professeur compose des séries par module à partir des exercices publiés. L’élève choisit ceux qu’il souhaite faire, travaille en mode surveillé, puis reçoit une note et une correction. Téléchargez la fiche PDF pour l’imprimer ou la distribuer à la classe.</p>${teacherHtml}<h3>${T()?"Séries créées":"Choisir un module"}</h3>${cards||`<div class="empty">Aucune série publiée pour le moment.</div>`}`;
+}
+async function chargerJsPDF(){
+ if(window.jspdf?.jsPDF)return window.jspdf.jsPDF;
+ for(const src of [new URL("libs/jspdf/jspdf.umd.min.js",location.href).href,"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"]){
+  try{await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=reject;document.head.appendChild(s)});if(window.jspdf?.jsPDF)return window.jspdf.jsPDF}catch(e){}
+ }
+ throw new Error("Impossible de charger le générateur PDF. Vérifiez la connexion ou installez libs/jspdf/jspdf.umd.min.js.");
+}
+async function telechargerSeriePDF(id){
+ try{
+  const {data:s,error}=await sb.from("exercise_series").select("*").eq("id",id).single();if(error||!s)throw new Error(error?.message||"Série introuvable.");
+  const ids=(s.exercise_ids||[]).map(x=>typeof x==="string"?x:x.id),{data:exs,error:xe}=await sb.from("exercises").select("id,title,statement,kind,courses(title)").in("id",ids);if(xe)throw xe;
+  const ordered=ids.map((key)=>{const x=(exs||[]).find(z=>z.id===key);const item=(s.exercise_ids||[]).find(z=>(typeof z==="string"?z:z.id)===key);return x?{...x,points:Number(item?.points)||1}:null}).filter(Boolean);
+  const JsPDF=await chargerJsPDF(),doc=new JsPDF({unit:"mm",format:"a4"}),left=17,right=193,width=right-left;let y=20;
+  const pageIf=(h)=>{if(y+h>278){doc.addPage();y=18}};
+  const text=(str,size=11,style="normal",indent=0)=>{doc.setFont("helvetica",style);doc.setFontSize(size);const rows=doc.splitTextToSize(String(str||""),width-indent);pageIf(rows.length*size*.45+2);doc.text(rows,left+indent,y);y+=rows.length*size*.45+2};
+  doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text("Fiche d’exercices — Terminale NSI",left,y);y+=10;
+  text(s.title,14,"bold");text("Module : "+s.module,11);text("Nom : ____________________________________    Classe : __________    Date : ______________",10);y+=3;
+  text("Barème total : "+ordered.reduce((a,x)=>a+x.points,0).toFixed(2)+" points",10,"bold");y+=4;
+  ordered.forEach((x,i)=>{
+   pageIf(25);doc.setDrawColor(180);doc.line(left,y,right,y);y+=6;text(`Exercice ${i+1} — ${x.title} (${x.points} pt${x.points>1?"s":""})`,13,"bold");
+   const clean=String(x.statement||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[*_`#]/g,"").replace(/\s+/g," ").trim();
+   text(clean,11);y+=2;
+   const lignes=x.kind==="python"||x.kind==="code"?8:5;pageIf(lignes*7+4);doc.setDrawColor(215);for(let n=0;n<lignes;n++){doc.line(left+2,y,right-2,y);y+=7}y+=6;
+  });
+  const pages=doc.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(9);doc.setFont("helvetica","normal");doc.text(`${p} / ${pages}`,right,287,{align:"right"})}
+  const slug=String(s.title).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").replace(/^-|-$/g,"");doc.save(`${slug||"serie-exercices"}.pdf`);
+ }catch(e){msg("Téléchargement PDF impossible : "+(e.message||e))}
 }
 async function creerSerie(){
  const title=$("series-title")?.value.trim(),module=$("series-module")?.value.trim();if(!title||!module)return msg("Indiquez le nom de la série et le module.");
