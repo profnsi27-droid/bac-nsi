@@ -92,6 +92,11 @@ const code = `
   __res("parcours Première dédié", /Première NSI/.test(premiereHtml) && /simulateur Première/i.test(premiereHtml) && !/Bac blanc corrigé/.test(premiereHtml));
   page = "terminale"; await go(); const terminaleHtml=G("v").innerHTML;
   __res("parcours Terminale dédié", /Terminale NSI/.test(terminaleHtml) && /Bac blanc corrigé/.test(terminaleHtml) && !/Démarrer le simulateur Première/.test(terminaleHtml));
+  exLevel="T";page="exercices";await go();
+  __res("séries intégrées aux exercices Terminale élève", /Séries d’exercices par module/.test(G("v").innerHTML) && /Aucune série publiée/.test(G("v").innerHTML));
+  prof={role:"teacher",approved:true};await go();
+  __res("accès création série depuis exercices Terminale enseignant", /Séries d’exercices par module/.test(G("v").innerHTML) && G("v").innerHTML.includes("Créer / gérer mes séries"));
+  prof={role:"student",approved:true};
   resLevel="T";page="ressources";await go();
   __res("ressources du parcours Terminale", /Ressources complémentaires — Terminale/.test(G("v").innerHTML) && /Aucune ressource/.test(G("v").innerHTML));
   sjLevel="P";lv="P";sjTab="ex";page="sujets";await go();const sujetsP=G("v").innerHTML;
