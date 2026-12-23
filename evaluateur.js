@@ -603,13 +603,13 @@ const EVAL = (() => {
       "Le score doit respecter le barème de chaque question. Sois exigeant mais juste : valorise une réponse correctement formulée même si elle diffère du corrigé.",
       "Rédige les commentaires en français, en tutoyant l'élève.",
     ].join(" ");
-    const blocs = question.map((q) => `### ${q.id} — Question ${q.num} (${q.points} point(s))\nÉnoncé : ${q.text}\nCorrigé officiel : ${q.answer || "(non fourni)"}\nRéponse de l'élève : ${String(S.reponses[q.id] || "").slice(0, 1800) || "(aucune réponse)"}`).join("\n\n");
+    const blocs = question.map((q) => `### ${q.id} — Question ${q.num} (${q.points} point(s))\nÉnoncé : ${q.text}\nCorrigé officiel : ${q.answer || "(non fourni)"}\nRéponse de l'élève : ${reponseQuestion(q.id).slice(0, 1800) || "(aucune réponse)"}`).join("\n\n");
     const utilisateur = `Sujet : ${sujet.titre} (${sujet.matiere}), barème total ${sujet.bareme_total} points.\n\n${blocs}`;
     return [{ role: "system", content: systeme }, { role: "user", content: utilisateur }];
   }
 
   async function corrigerAvecIA(sujet) {
-    const qs = sujet.questions.filter((q) => String(S.reponses[q.id] || "").trim());
+    const qs = sujet.questions.filter((q) => reponseQuestion(q.id).trim());
     if (!qs.length) throw new Error("Aucune réponse à corriger.");
     const { contenu, modele, source } = await appelIA(demandeIA(sujet, qs), 2600);
     let data;
@@ -617,7 +617,7 @@ const EVAL = (() => {
     catch (e) { throw new Error("Réponse de l'agent IA illisible : " + String(contenu).slice(0, 160)); }
     const scores = Array.isArray(data) ? data : Array.isArray(data.scores) ? data.scores : [];
     const details = sujet.questions.map((q) => {
-      const brut = String(S.reponses[q.id] || "").trim();
+      const brut = reponseQuestion(q.id).trim();
       if (!brut) return { ...corrigerFourni(q, ""), methode: "agent IA" };
       // l'agent peut renvoyer l'identifiant technique (q1) ou le numéro de la question (1)
       const s = scores.find((x) => String(x.id) === String(q.id)) ||
@@ -640,7 +640,7 @@ const EVAL = (() => {
   async function corrigerCopie() {
     const sujet = S.sujet;
     if (!sujet) return;
-    const repondues = sujet.questions.filter((q) => String(S.reponses[q.id] || "").trim());
+    const repondues = sujet.questions.filter((q) => reponseQuestion(q.id).trim());
     if (!repondues.length) { alert("Rédigez au moins une réponse avant de remettre la copie."); return; }
     if (!confirm(`Remettre la copie ? ${sujet.questions.length - repondues.length} question(s) sans réponse.\nLa correction est définitive.`)) return;
     let copieDistanteDeposee = false;
@@ -672,19 +672,19 @@ const EVAL = (() => {
     let rapport = null, note = "";
     try {
       if (avecCorrige) {
-        rapport = bilan(sujet.questions.map((q) => corrigerFourni(q, S.reponses[q.id])), "Corrigé fourni par l'enseignant");
+        rapport = bilan(sujet.questions.map((q) => corrigerFourni(q, reponseQuestion(q.id))), "Corrigé fourni par l'enseignant");
       } else {
         // tentative par agent IA, sinon correction indicative locale
         try {
           rapport = await corrigerAvecIA(sujet);
           note = "Corrigé produit par l'agent IA à partir des réponses (aucun corrigé fourni).";
         } catch (e) {
-          rapport = bilan(sujet.questions.map((q) => corrigerIndicatif(q, S.reponses[q.id])), "Correction indicative locale");
+          rapport = bilan(sujet.questions.map((q) => corrigerIndicatif(q, reponseQuestion(q.id))), "Correction indicative locale");
           note = "Aucun corrigé fourni et agent IA indisponible (" + e.message + ") : la note est indicative, à valider par l'enseignant.";
         }
       }
     } catch (e) {
-      rapport = bilan(sujet.questions.map((q) => corrigerIndicatif(q, S.reponses[q.id])), "Correction indicative locale");
+      rapport = bilan(sujet.questions.map((q) => corrigerIndicatif(q, reponseQuestion(q.id))), "Correction indicative locale");
       note = "Erreur pendant la correction : " + e.message;
     }
     if (sujet.annale) note = "Annale officielle : la note automatique est seulement indicative (pas de barème machine de correction). L’enseignant reste juge de la note finale.";
@@ -736,7 +736,7 @@ const EVAL = (() => {
   function dossierHTML(sujet, copie, rapport) {
     const lignes = sujet.questions.map((q, i) => {
       const d = (rapport.details || []).find((x) => x.id === q.id) || { score: 0, max: q.points, statut: "vide" };
-      const rep = String((copie.reponses || {})[q.id] || "");
+      const rep = [String((copie.reponses || {})[q.id] || ""), (copie.reponses || {})[q.id + "__python"] ? "Code Python :\n" + (copie.reponses || {})[q.id + "__python"] : ""].filter(Boolean).join("\\n\\n");
       return `<section class="q ${d.statut}">
         <h3>Question ${q.num} — ${esc(q.titre || "")} <span class="pts">${nb(d.score)} / ${nb(d.max)}</span></h3>
         <p class="en">${esc(q.text)}</p>
@@ -946,13 +946,14 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     const answers = exs.map((e) => {
       const questions = sujet.questions.filter((q) => q.ex === e);
       const total = questions.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
-      return `<section class="ev-ex"><h3><span>Exercice ${e}</span><span class="exam-points">${nb(total)} / ${nb(sujet.bareme_total || 20)} pts${sujet.bareme_suggere ? " · suggéré" : ""}</span></h3>
+      return `<section class="ev-ex"><h3><span>Exercice ${e}${sujet.annale ? ` <button type="button" class="sec exam-add-question" onclick="EVAL.ajouterQuestion(${e})">＋ Ajouter une question</button>` : ""}</span><span class="exam-points">${nb(total)} / ${nb(sujet.bareme_total || 20)} pts${sujet.bareme_suggere ? " · suggéré" : ""}</span></h3>
         ${questions.map((q) => `<div class="card ev-q">
-          <div class="ev-qh"><b>Question ${q.num} — ${esc(q.titre || "")}</b><span class="tag">${nb(q.points)} pt${q.points > 1 ? "s" : ""}</span></div>
-          <p class="ev-enonce">${esc(q.text)}</p>
+          <div class="ev-qh"><b>Question ${q.num} — ${q.editable ? `<input data-qtitle="${q.id}" aria-label="Titre de la question" value="${esc(q.titre || "")}" oninput="EVAL.modifierQuestion('${q.id}','titre',this.value)">` : esc(q.titre || "")}</b><span class="tag">${q.editable ? `<input data-qpoints="${q.id}" type="number" min="0" max="20" step="0.25" aria-label="Barème de la question" value="${esc(q.points)}" oninput="EVAL.modifierQuestion('${q.id}','points',this.value)">` : `${nb(q.points)} pt${q.points > 1 ? "s" : ""}`}</span></div>
+          ${q.editable ? `<textarea data-qtext="${q.id}" class="ev-enonce-edit" rows="3" placeholder="Saisissez l’énoncé de cette question…" oninput="EVAL.modifierQuestion('${q.id}','text',this.value)">${esc(q.text || "")}</textarea>` : `<p class="ev-enonce">${esc(q.text)}</p>`}
           <textarea class="ev-rep ${q.type === "code" ? "code" : ""}" data-qid="${q.id}" rows="${q.type === "code" ? 8 : 5}" spellcheck="false"
-            placeholder="${q.type === "code" ? (q.mode === "sql" ? "SELECT …" : "# votre code Python") : "Rédigez votre réponse…"}"
+            placeholder="Rédigez votre réponse…"
             oninput="EVAL.saisir('${q.id}', this.value)">${esc(S.reponses[q.id] || "")}</textarea>
+          ${sujet.annale || q.type === "code" || q.mode === "python" ? `<details class="exam-python" open><summary>🐍 Cellule Python (facultative)</summary><textarea class="ev-rep code" data-qid-code="${q.id}" rows="8" spellcheck="false" placeholder="# Votre code Python — ajoutez print(...) pour vérifier un résultat" oninput="EVAL.saisirCode('${q.id}',this.value)">${esc(S.reponses[q.id + "__python"] || "")}</textarea><button type="button" class="sec" onclick="EVAL.runExamPython('${q.id}')">▶ Tester le code</button><div class="exam-python-result" id="exam-python-result-${q.id}" aria-live="polite"></div></details>` : ""}
         </div>`).join("")}</section>`;
     }).join("");
     return `<div class="ev-barre">
@@ -968,7 +969,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       <section class="card exam-pdf"><h3>📄 Sujet PDF</h3>
         ${pdfSrc && lienFiable(pdfSrc) ? `<iframe src="${esc(pdfSrc)}#toolbar=1&navpanes=1" title="Sujet ${esc(sujet.titre)} en PDF" loading="eager"></iframe><div class="ev-actions"><a class="lk" href="${esc(pdfSrc)}" target="_blank" rel="noopener noreferrer">Ouvrir le PDF dans un nouvel onglet ↗</a></div>` : `<div class="exam-pdf-empty"><div><b>Aucun PDF joint</b><p class="mu">${sujet.pdfSujetUrl ? "Le fichier PDF n’est pas disponible." : "Le sujet est affiché dans les questions à droite."}</p></div></div>`}
       </section>
-      <div class="exam-answers"><div class="ev-message"><b>Copie d’examen</b> — ${exs.length} exercice(s), ${sujet.questions.length} question(s). Barème total : ${nb(sujet.bareme_total || 20)} points.</div>
+      <div class="exam-answers"><div class="ev-message"><b>Copie d’examen</b> — ${exs.length} exercice(s), ${sujet.questions.length} question(s). Barème total : ${nb(sujet.bareme_total || 20)} points.${sujet.annale && !sujet.pdfQuestionsReelles ? `<p class="mu">Le PDF n’a pas pu être découpé automatiquement (protection CORS ou scan). Les questions affichées proviennent du résumé catalogue : utilisez « Ajouter une question » pour saisir les parties A/B et les questions exactes visibles dans le PDF.</p>` : ""}</div>
         ${answers}
         <div class="ev-actions"><button onclick="EVAL.soumettre()">Remettre la copie</button></div>
       </div>
@@ -993,7 +994,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       ${sujet.questions.map((q) => { const d = R.details.find((x) => x.id === q.id) || { score: 0, max: q.points, statut: "vide" };
         return `<div class="ev-cor ${d.statut}"><div class="ev-qh"><b>Question ${q.num} — ${esc(q.titre || "")}</b>
           <span class="ev-badge ${d.statut}">${nb(d.score)} / ${nb(d.max)} · ${d.statut === "correct" ? "juste" : d.statut === "partiel" ? "partiel" : d.statut === "vide" ? "sans réponse" : "faux"}</span></div>
-          <p class="mu">Votre réponse : ${String(S.reponses[q.id] || "").trim() ? `<code>${esc(String(S.reponses[q.id]).slice(0, 600))}</code>` : "<i>aucune</i>"}</p>
+          <p class="mu">Votre réponse : ${reponseQuestion(q.id).trim() ? `<code>${esc(reponseQuestion(q.id).slice(0, 1200))}</code>` : "<i>aucune</i>"}</p>
           ${q.answer ? `<details><summary>Corrigé attendu</summary><pre>${esc(q.answer)}</pre></details>` : ""}
           ${d.commentaire ? `<p class="ev-comm">${esc(d.commentaire)}</p>` : ""}
           ${d.trouves && d.trouves.length ? `<p class="mu">Éléments reconnus : ${d.trouves.map((k) => `<span class="ev-kw">${esc(k)}</span>`).join(" ")}</p>` : ""}
@@ -1001,6 +1002,35 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         </div>`; }).join("")}
     </div>
     <div class="ev-actions"><button onclick="EVAL.telecharger()">⬇ Télécharger le dossier (HTML)</button><button class="sec" onclick="EVAL.relancer()">↻ Recommencer l'épreuve</button></div>`;
+  }
+
+
+  let EXAM_PY_WORKER = null;
+  async function runExamPython(id) {
+    const box = A("exam-python-result-" + id), input = document.querySelector(`[data-qid-code="${id}"]`);
+    if (!box || !input) return;
+    box.innerHTML = "<p>⏳ Chargement du moteur Python…</p>";
+    try {
+      if (!EXAM_PY_WORKER) {
+        const pyodideUrl = "https://cdn.jsdelivr.net/pyodide/v0.25.1/full/";
+        const src = `importScripts(${JSON.stringify(pyodideUrl + "pyodide.js")}); loadPyodide({indexURL:${JSON.stringify(pyodideUrl)}}).then(py=>{onmessage=e=>{let out=[];py.setStdout({batched:s=>out.push(s)});try{py.runPython(e.data.code);postMessage({out:out.join("\\n")})}catch(err){postMessage({error:String(err)})}};postMessage({ready:true})}).catch(e=>postMessage({fatal:String(e)}));`;
+        const worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        EXAM_PY_WORKER = await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => { worker.terminate(); reject(new Error("Chargement Python trop long.")); }, 90000);
+          worker.onmessage = (e) => { if (e.data.ready) { clearTimeout(timer); resolve(worker); } else if (e.data.fatal) { clearTimeout(timer); worker.terminate(); reject(new Error(e.data.fatal)); } };
+          worker.onerror = () => { clearTimeout(timer); worker.terminate(); reject(new Error("Impossible de charger Python.")); };
+        });
+      }
+      box.textContent = "⏳ Exécution…";
+      const worker = EXAM_PY_WORKER;
+      const result = await new Promise((resolve) => {
+        const timer = setTimeout(() => { worker.terminate(); EXAM_PY_WORKER = null; resolve({ error: "Temps dépassé (8 secondes)." }); }, 8000);
+        worker.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
+        worker.postMessage({ code: input.value });
+      });
+      box.innerHTML = `<pre>${esc(result.error || result.out || "(aucun affichage — utilisez print())")}</pre>`;
+      if (!result.error) saisirCode(id, input.value);
+    } catch (e) { box.textContent = e.message || String(e); }
   }
 
   /* ---------------- actions liées à l'interface ---------------- */
@@ -1126,6 +1156,86 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     S.reponses[id] = v;
     if (S.copie) { S.copie.reponses = S.reponses; ecrire(CLE_SESSION, S.copie); }
   }
+  function saisirCode(id, v) {
+    S.reponses[id + "__python"] = v;
+    if (S.copie) { S.copie.reponses = S.reponses; ecrire(CLE_SESSION, S.copie); }
+  }
+  function reponseQuestion(id) {
+    const texte = String(S.reponses[id] || "").trim();
+    const code = String(S.reponses[id + "__python"] || "").trim();
+    return [texte, code ? "Code Python :\n" + code : ""].filter(Boolean).join("\n\n");
+  }
+  function modifierQuestion(id, champ, valeur) {
+    if (!S.sujet) return;
+    const q = S.sujet.questions.find((x) => x.id === id);
+    if (!q || !q.editable || !["titre", "text", "points"].includes(champ)) return;
+    q[champ] = champ === "points" ? Math.max(0, Math.min(20, Number(valeur) || 0)) : String(valeur || "");
+    const persistent = lire(CLE_SUJETS, []);
+    const index = persistent.findIndex((x) => x.id === S.sujet.id);
+    if (index >= 0) persistent[index] = S.sujet; else persistent.push(S.sujet);
+    ecrire(CLE_SUJETS, persistent);
+  }
+  function ajouterQuestion(ex) {
+    if (!S.sujet) return;
+    const qs = S.sujet.questions.filter((q) => q.ex === ex);
+    const id = "anncustom_" + Date.now().toString(36);
+    S.sujet.questions.push({ id, num: qs.length + 1, ex, titre: "Question à compléter", text: "", points: 0, type: "text", editable: true });
+    const persistent = lire(CLE_SUJETS, []); const index = persistent.findIndex((x) => x.id === S.sujet.id);
+    if (index >= 0) persistent[index] = S.sujet; else persistent.push(S.sujet); ecrire(CLE_SUJETS, persistent);
+    afficher();
+    const title = document.querySelector && document.querySelector(`[data-qtitle="${id}"]`);
+    if (title) title.focus();
+  }
+
+  function parserQuestionsAnnale(texte) {
+    const lignes = String(texte || "").replace(/\r/g, "").split("\n");
+    const qs = []; let exercice = 1, partie = "", courant = null, numero = 0;
+    const pousser = () => {
+      if (!courant) return;
+      const corps = String(courant.text || "").replace(/\n{2,}/g, "\n").trim();
+      if (corps.length > 12) {
+        numero++;
+        const extrait = corps.split("\n").find((x) => x.trim()) || "";
+        qs.push({ id: `annq${qs.length + 1}`, ex: exercice, ex_num: exercice, num: numero, partie,
+          titre: [partie ? `Partie ${partie}` : "", extrait.replace(/^\d{1,2}[.)]?\s*/, "").slice(0, 95)].filter(Boolean).join(" — "),
+          text: corps, points: pointsDe(corps), type: /\bdef\s+|\bSELECT\b|\bPython\b|\bSQL\b/i.test(corps) ? "code" : "text",
+          mode: /\bSELECT\b|\bSQL\b/i.test(corps) ? "sql" : /\bdef\s+|\bPython\b/i.test(corps) ? "python" : null });
+      }
+      courant = null;
+    };
+    for (const raw of lignes) {
+      const line = raw.trim(); if (!line) { if (courant) courant.text += "\n"; continue; }
+      const ex = line.match(/^exercice\s*(?:n[°º]?\s*)?(\d{1,2})\b\s*[:.)—–-]?\s*(.*)$/i);
+      if (ex) { pousser(); exercice = parseInt(ex[1], 10) || exercice; numero = 0; partie = ""; continue; }
+      const p = line.match(/^partie\s+([A-Z0-9]+)\b\s*[:.)—–-]?\s*(.*)$/i);
+      if (p) { pousser(); partie = p[1].toUpperCase() + (p[2] ? " — " + p[2].slice(0, 90) : ""); continue; }
+      const q = line.match(/^(?:question\s*)?(\d{1,2})\s*[.) :]\s+(.+)$/i);
+      if (q && line.length < 360) { pousser(); courant = { text: q[2] }; continue; }
+      if (courant) courant.text += (courant.text ? "\n" : "") + line;
+    }
+    pousser();
+    if (qs.length < 3) return null;
+    const total = qs.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+    const suggere = total === 0 || Math.abs(total - 20) > 0.5;
+    if (total > 0 && !suggere) qs.forEach((q) => { q.points = Number(q.points) || 0; });
+    else qs.forEach((q) => { q.points = Math.round((20 / qs.length) * 100) / 100; });
+    return { questions: qs, bareme_total: 20, bareme_suggere: suggere };
+  }
+
+  async function questionsDepuisPdf(url) {
+    try {
+      const ctrl = new AbortController(); const timeout = setTimeout(() => ctrl.abort(), 12000);
+      let response;
+      try { response = await fetch(url, { mode: "cors", signal: ctrl.signal }); } finally { clearTimeout(timeout); }
+      if (!response.ok) return null;
+      const taille = Number(response.headers && response.headers.get("content-length") || 0);
+      if (taille > 20 * 1024 * 1024) return null;
+      const donnees = await response.arrayBuffer();
+      if (donnees.byteLength > 20 * 1024 * 1024) return null;
+      const pages = await extrairePdf(donnees, "annale-" + Date.now() + ".pdf");
+      return parserQuestionsAnnale((pages || []).map((p) => p.texte).join("\n"));
+    } catch (_) { return null; }
+  }
 
   async function ouvrirAnnale(encodedKey) {
     if (!A("ev")) {
@@ -1140,18 +1250,22 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       const parts = key.split("|");
       const ann = (typeof ANN !== "undefined" ? ANN : []).find((x) => String(x.annee_bac) === parts[0] && x.centre === parts[1] && String(x.variante || "") === parts.slice(2).join("|"));
       if (!ann || !ann.sujet_url) throw new Error("Cette annale n’a pas de PDF disponible.");
+      S.chargement = "Lecture du PDF et repérage des exercices et questions…"; afficher();
+      const extraitPdf = await questionsDepuisPdf(ann.sujet_url);
+      S.chargement = "";
       const themes = String(ann.contenu || "").split(/\s*\|\s*/).map((x) => x.trim()).filter(Boolean);
       const prompts = themes.length ? themes : ["Sujet complet — répondez à l’ensemble des exercices du PDF ouvert ci-dessus."];
-      const questions = prompts.map((txt, i) => ({
+      const questions = extraitPdf ? extraitPdf.questions : prompts.map((txt, i) => ({
         id: "annq" + (i + 1), num: i + 1, ex: i + 1, titre: txt.replace(/^Ex\s*\d+\s*:\s*/i, "").slice(0, 100),
-        text: txt + "\n\nRédigez ici vos réponses (texte, Python ou SQL). Consultez le PDF officiel ouvert au-dessus.",
-        points: Math.round((20 / prompts.length) * 100) / 100, type: /SQL|Python|programmation|code/i.test(txt) ? "code" : "text", mode: /SQL/i.test(txt) ? "sql" : /Python|programmation/i.test(txt) ? "python" : null,
+        text: txt, points: Math.round((20 / prompts.length) * 100) / 100,
+        type: /SQL|Python|programmation|code/i.test(txt) ? "code" : "text", mode: /SQL/i.test(txt) ? "sql" : /Python|programmation/i.test(txt) ? "python" : null, editable: true,
       }));
       const sujet = {
         id: "annale_" + Date.now().toString(36), titre: `Bac NSI ${ann.annee_bac} — ${ann.centre}${ann.variante ? " — " + ann.variante : ""}`,
         matiere: "NSI Terminale", classe: "Terminale", duree: 210, duree_label: "3 h 30", bareme_total: 20,
-        questions, avec_corrige: false, publie: false, annale: true, bareme_suggere: true,
-        mode_questions: "Barème indicatif : total réparti également entre les exercices résumés dans le catalogue",
+        questions, avec_corrige: false, publie: false, annale: true, pdfQuestionsReelles: !!extraitPdf,
+        bareme_suggere: extraitPdf ? extraitPdf.bareme_suggere : true,
+        mode_questions: extraitPdf ? (extraitPdf.bareme_suggere ? "Questions extraites du PDF · barème indicatif réparti sur 20" : "Questions et barème extraits du PDF") : "Structure de secours à partir des thèmes catalogue · ajoutez les sous-questions du PDF et ajustez le barème",
         sujet_url: ann.sujet_url, corrections: ann.corrections || [], source: ann.src || "Annale du baccalauréat", cree: new Date().toISOString(),
       };
       S.sujets.push(sujet); ecrire(CLE_SUJETS, S.sujets);
@@ -1204,11 +1318,19 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
 
   return {
     init, import: importVue, importLibre, importProf, lancerLibre, ouvrirParCode, retour, retourAccueil, fichier, analyser, publier: publierSujet,
-    enregistrerAgent, testerAgent, saisir, ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
+    enregistrerAgent, testerAgent, saisir, saisirCode, modifierQuestion, ajouterQuestion, runExamPython, ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
     telecharger: telechargerDossier, relancer, supprimer, exporter: exporterSujet, importerJson: importerSujetJson,
     // API de test / d'intégration
     decouper, decouperCorrige, genererSujet, corrigerFourni, corrigerIndicatif, bilan,
     dossierHTML, etat: () => S, sujet: () => sujetDepuisFormulaire, configIA, modeles: MODELES_GRATUITS,
+    corrigerSerie: async (paquet) => {
+      const messages = [
+        { role: "system", content: "Tu es un professeur de NSI Terminale. Corrige chaque exercice avec bienveillance et rigueur selon son barème. Réponds uniquement en JSON : {\"score\": nombre, \"appreciation\": texte, \"details\":[{\"id\":texte,\"score\":nombre,\"commentaire\":texte,\"correction\":texte}]}. Pour chaque exercice attribue un score entre 0 et son maximum, explique les erreurs et donne la correction." },
+        { role: "user", content: JSON.stringify(paquet).slice(0, 24000) },
+      ];
+      const r = await appelIA(messages, 3500);
+      return JSON.parse(String(r.contenu).replace(/^```(?:json)?|```$/g, "").trim());
+    },
   };
 })();
 
