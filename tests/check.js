@@ -72,7 +72,7 @@ const code = `
   for (const k of pages) {
     page = k; sjTab = "ex";
     me = { id: "u1", email: "x@y.z" }; prof = { role: "student", approved: true };
-    if (k === "progres" || k === "devoirs" || k === "suivi" || k === "admin" || k === "exadmin" || k === "annadmin" || k === "outils") prof = { role: "teacher", approved: true };
+    if (k === "progres" || k === "devoirs" || k === "suivi" || k === "admin" || k === "exadmin" || k === "annadmin" || k === "outils" || k === "series") prof = { role: "teacher", approved: true };
     try { await go(); } catch (e) { __res("page " + k, false, "exception : " + e.message); continue; }
     const v = G("v").innerHTML;
     // le bandeau d'erreur global est le seul <p class="ko"> en début de rendu
@@ -273,7 +273,8 @@ try {
 results.push({ name: "navigation latérale défilante", pass: /overflow-y:auto/.test(html) && html.includes("navEl.scrollTop=oldScroll") && html.includes("getBoundingClientRect") });
 results.push({ name: "contenu pleine largeur", pass: /main\{flex:1;min-width:0;width:100%/.test(html) && html.includes("body.nav-collapsed main#v{width:100%;max-width:none") });
 const seriesSchema = fs.readFileSync(path.join(root, "supabase", "schema.sql"), "utf8");
-results.push({ name: "séries Terminale enseignant/élève", pass: /function vueSeries\(/.test(html) && /series:vueSeries/.test(html) && /function creerSerie\(/.test(html) && /function soumettreSerie\(/.test(html) && /function telechargerSeriePDF\(/.test(html) && /Télécharger la fiche PDF/.test(html) && /exercise_series_attempts/.test(seriesSchema) && /corrigerSerie/.test(evaluateur) });
+results.push({ name: "séries Terminale enseignant/élève", pass: /function vueSeries\(/.test(html) && /series:vueSeries/.test(html) && /function creerSerie\(/.test(html) && /function soumettreSerie\(/.test(html) && /function telechargerSeriePDF\(/.test(html) && /Télécharger la fiche PDF/.test(html) && /exercise_series_attempts/.test(seriesSchema) && /pdf_path text/.test(seriesSchema) && /corrigerSerie/.test(evaluateur) && /series-module-custom/.test(html) && /series-pdf/.test(html) && /function lancerSerieChoisie\(/.test(html) && /function telechargerPdfFourni\(/.test(html) });
+results.push({ name: "séries PDF lisibles et choix visible", pass: /\.series-choice\{display:grid/.test(html) && /\.series-student-picks\{display:grid/.test(html) && /data-series-student-pick/.test(html) && /Télécharger le PDF du professeur/.test(html) });
 
 setTimeout(() => {
   let fail = 0;
