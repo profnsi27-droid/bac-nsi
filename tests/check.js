@@ -269,6 +269,7 @@ try {
   results.push({ name: "exécution", pass: false, extra: e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join(" | ") });
 }
 results.push({ name: "navigation latérale défilante", pass: /overflow-y:auto/.test(html) && html.includes("navEl.scrollTop=oldScroll") && html.includes("getBoundingClientRect") });
+results.push({ name: "contenu pleine largeur", pass: /main\{flex:1;min-width:0;width:100%/.test(html) && html.includes("body.nav-collapsed main#v{width:100%;max-width:none") });
 
 setTimeout(() => {
   let fail = 0;
