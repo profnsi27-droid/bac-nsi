@@ -478,3 +478,41 @@ grant execute on function public.admin_storage_usage() to authenticated;
 --  inscription ; pour être enseignant :
 --    update public.profiles set role = 'teacher' where full_name ilike '%votre nom%';
 -- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 10. Séries d'exercices Terminale
+-- ---------------------------------------------------------------------
+create table if not exists public.exercise_series (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  module text not null,
+  level text not null default 'T' check (level = 'T'),
+  exercise_ids jsonb not null default '[]'::jsonb,
+  published boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.exercise_series_attempts (
+  id uuid primary key default gen_random_uuid(),
+  series_id uuid not null references public.exercise_series(id) on delete cascade,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  selected_ids jsonb not null default '[]'::jsonb,
+  answers jsonb not null default '{}'::jsonb,
+  incidents jsonb not null default '[]'::jsonb,
+  score numeric(5,2),
+  max_score numeric(5,2),
+  report jsonb,
+  submitted_at timestamptz not null default now()
+);
+alter table public.exercise_series enable row level security;
+alter table public.exercise_series_attempts enable row level security;
+grant select, insert, update, delete on public.exercise_series to authenticated;
+grant select, insert, update, delete on public.exercise_series_attempts to authenticated;
+drop policy if exists exercise_series_read on public.exercise_series;
+create policy exercise_series_read on public.exercise_series for select using ((published and public.eleve_autorise()) or teacher_id = auth.uid() or public.est_enseignant());
+drop policy if exists exercise_series_write on public.exercise_series;
+create policy exercise_series_write on public.exercise_series for all using (public.est_enseignant()) with check (public.est_enseignant());
+drop policy if exists exercise_series_attempt_read on public.exercise_series_attempts;
+create policy exercise_series_attempt_read on public.exercise_series_attempts for select using (student_id = auth.uid() or public.est_enseignant());
+drop policy if exists exercise_series_attempt_insert on public.exercise_series_attempts;
+create policy exercise_series_attempt_insert on public.exercise_series_attempts for insert with check (student_id = auth.uid() and exists (select 1 from public.exercise_series s where s.id = series_id and s.published));
