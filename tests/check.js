@@ -270,6 +270,8 @@ try {
 }
 results.push({ name: "navigation latérale défilante", pass: /overflow-y:auto/.test(html) && html.includes("navEl.scrollTop=oldScroll") && html.includes("getBoundingClientRect") });
 results.push({ name: "contenu pleine largeur", pass: /main\{flex:1;min-width:0;width:100%/.test(html) && html.includes("body.nav-collapsed main#v{width:100%;max-width:none") });
+const seriesSchema = fs.readFileSync(path.join(root, "supabase", "schema.sql"), "utf8");
+results.push({ name: "séries Terminale enseignant/élève", pass: /function vueSeries\(/.test(html) && /series:vueSeries/.test(html) && /function creerSerie\(/.test(html) && /function soumettreSerie\(/.test(html) && /exercise_series_attempts/.test(seriesSchema) && /corrigerSerie/.test(evaluateur) });
 
 setTimeout(() => {
   let fail = 0;
