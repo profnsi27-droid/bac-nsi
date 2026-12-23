@@ -28,6 +28,14 @@ aside h1{font-size:15px;margin:4px 10px 14px}aside a{display:block;padding:9px 1
 aside a.on,aside a:hover{background:#2f8be6;color:#fff}
 main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1000px}
 #exam-nav-toggle{display:none}
+body.nav-collapsed aside#nav{display:block!important;position:fixed;z-index:91;left:0;top:0;bottom:0;width:230px;height:100dvh;max-height:100dvh;transform:translateX(-100%);transition:transform .22s ease;box-shadow:0 0 24px rgba(0,0,0,.28)}
+body.nav-open aside#nav{transform:translateX(0)}
+body.nav-collapsed #exam-nav-toggle{display:block;position:fixed;z-index:92;left:0;top:50%;transform:translateY(-50%);border-radius:0 9px 9px 0;box-shadow:0 2px 12px rgba(0,0,0,.28);padding:12px 10px}
+body.nav-open #exam-nav-toggle{left:230px}
+body.nav-collapsed #scrim{display:none!important}
+body.nav-open #scrim{display:block!important;position:fixed;z-index:90;inset:0;background:rgba(0,0,0,.52)}
+body.nav-collapsed main#v{width:100%;max-width:1000px;margin-inline:auto}
+@media(max-width:800px){body.nav-collapsed aside#nav{width:min(86vw,300px)}body.nav-open #exam-nav-toggle{left:min(86vw,300px)}}
 body.exam-mode aside#nav{display:block!important;position:fixed;z-index:91;left:0;top:0;bottom:0;width:230px;height:100dvh;max-height:100dvh;transform:translateX(-100%);transition:transform .22s ease;box-shadow:0 0 24px rgba(0,0,0,.28)}
 body.exam-mode.exam-nav-open aside#nav{transform:translateX(0)}
 body.exam-mode #exam-nav-toggle{display:block;position:fixed;z-index:92;left:0;top:50%;transform:translateY(-50%);border-radius:0 9px 9px 0;box-shadow:0 2px 12px rgba(0,0,0,.28);padding:12px 10px}
@@ -378,7 +386,7 @@ aside a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;wi
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
-<body>
+<body class="nav-collapsed">
 <a class="skip" href="#v">Aller au contenu</a><div id="rp"></div>
 <div class="top"><button class="sec" onclick="tg()" aria-label="Ouvrir le menu" aria-controls="nav" aria-expanded="false">☰</button><b>🎓 BAC NSI</b></div>
 <aside id="nav"></aside><div id="scrim" class="scrim" onclick="tg()"></div>
@@ -450,7 +458,8 @@ function tg(){
   if(ouvrir){const b=$("nav").querySelector("a");if(b)b.focus()}
   return;
  }
- const ouvrir=!$("nav").classList.contains("open");
+ const ouvrir=document.body?.classList? !document.body.classList.contains("nav-open") : !$("nav").classList.contains("open");
+ if(document.body?.classList)document.body.classList.toggle("nav-open",ouvrir);
  $("nav").classList.toggle("open",ouvrir);$("scrim").classList.toggle("show",ouvrir);
  if(document.body&&document.body.style)document.body.style.overflow=ouvrir?"hidden":"";
  const b=$("nav").querySelector("a");if(ouvrir&&b)b.focus();
@@ -459,8 +468,8 @@ function tg(){
 function tgo(){
  const b=document.querySelector&&document.querySelector(".top button");if(b)b.setAttribute("aria-expanded",$("nav").classList.contains("open")?"true":"false");
 }
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("nav").classList.contains("open"))tg()});
-async function nav(p){$("nav").classList.remove("open");$("scrim").classList.remove("show");if(p=="out"){await sb.auth.signOut();page="accueil";return}if(p==="sujets"){lv=sjLevel;if(sjLevel==="P"&&sjTab==="an")sjTab="ex"}page=p;cur=null;exc=null;go();scrollTo(0,0)}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(document.body?.classList?.contains("nav-open")||document.body?.classList?.contains("exam-nav-open")||$("nav").classList.contains("open")))tg()});
+async function nav(p){$("nav").classList.remove("open");$("scrim").classList.remove("show");if(document.body?.classList){document.body.classList.remove("nav-open","exam-nav-open");document.body.style.overflow=""}if(p=="out"){await sb.auth.signOut();page="accueil";return}if(p==="sujets"){lv=sjLevel;if(sjLevel==="P"&&sjTab==="an")sjTab="ex"}page=p;cur=null;exc=null;go();scrollTo(0,0)}
 function openCourse(id){$("nav").classList.remove("open");$("scrim").classList.remove("show");page="cours";cur=id;go();scrollTo(0,0);history.replaceState(null,"","#cours="+id)}
 function copyLink(id){try{const u=location.origin+location.pathname+"#cours="+id;history.replaceState(null,"","#cours="+id);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>msg("Lien du cours copié : "+u,1),()=>prompt("Lien du cours :",u))}catch(e){prompt("Lien du cours",location.href)}}
 function goLevel(l){lvc=l;nav("cours")}

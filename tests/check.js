@@ -262,7 +262,7 @@ const code = `
 `;
 ctx.G = mkEl;
 ctx.__res = (name, pass, extra = "") => results.push({ name, pass: !!pass, extra });
-ctx.__layoutTest = /exam-layout/.test(html) && /exam-pdf/.test(evaluateur) && /exam-answers/.test(evaluateur) && /exam-points/.test(evaluateur) && html.includes("body.exam-mode aside#nav") && html.includes("exam-nav-toggle") && html.includes("exam-nav-open") && evaluateur.includes('classList.toggle("exam-mode"');
+ctx.__layoutTest = /exam-layout/.test(html) && /exam-pdf/.test(evaluateur) && /exam-answers/.test(evaluateur) && /exam-points/.test(evaluateur) && html.includes("body.nav-collapsed aside#nav") && html.includes("body.exam-mode aside#nav") && html.includes("exam-nav-toggle") && html.includes("exam-nav-open") && evaluateur.includes('classList.toggle("exam-mode"');
 try {
   vm.runInContext(code, ctx, { filename: "check.js" });
 } catch (e) {
