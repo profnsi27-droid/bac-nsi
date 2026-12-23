@@ -947,7 +947,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       const questions = sujet.questions.filter((q) => q.ex === e);
       const total = questions.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
       return `<section class="ev-ex"><h3><span>Exercice ${e}${sujet.annale ? ` <button type="button" class="sec exam-add-question" onclick="EVAL.ajouterQuestion(${e})">＋ Ajouter une question</button>` : ""}</span><span class="exam-points">${nb(total)} / ${nb(sujet.bareme_total || 20)} pts${sujet.bareme_suggere ? " · suggéré" : ""}</span></h3>
-        ${questions.map((q) => `<div class="card ev-q">
+        ${questions.map((q, i) => `${q.partie && (i === 0 || questions[i - 1].partie !== q.partie) ? `<h4 class="ev-part">${esc(q.partie.startsWith("Partie ") ? q.partie : "Partie " + q.partie)}</h4>` : ""}<div class="card ev-q">
           <div class="ev-qh"><b>Question ${q.num} — ${q.editable ? `<input data-qtitle="${q.id}" aria-label="Titre de la question" value="${esc(q.titre || "")}" oninput="EVAL.modifierQuestion('${q.id}','titre',this.value)">` : esc(q.titre || "")}</b><span class="tag">${q.editable ? `<input data-qpoints="${q.id}" type="number" min="0" max="20" step="0.25" aria-label="Barème de la question" value="${esc(q.points)}" oninput="EVAL.modifierQuestion('${q.id}','points',this.value)">` : `${nb(q.points)} pt${q.points > 1 ? "s" : ""}`}</span></div>
           ${q.editable ? `<textarea data-qtext="${q.id}" class="ev-enonce-edit" rows="3" placeholder="Saisissez l’énoncé de cette question…" oninput="EVAL.modifierQuestion('${q.id}','text',this.value)">${esc(q.text || "")}</textarea>` : `<p class="ev-enonce">${esc(q.text)}</p>`}
           <textarea class="ev-rep ${q.type === "code" ? "code" : ""}" data-qid="${q.id}" rows="${q.type === "code" ? 8 : 5}" spellcheck="false"
@@ -969,7 +969,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       <section class="card exam-pdf"><h3>📄 Sujet PDF</h3>
         ${pdfSrc && lienFiable(pdfSrc) ? `<iframe src="${esc(pdfSrc)}#toolbar=1&navpanes=1" title="Sujet ${esc(sujet.titre)} en PDF" loading="eager"></iframe><div class="ev-actions"><a class="lk" href="${esc(pdfSrc)}" target="_blank" rel="noopener noreferrer">Ouvrir le PDF dans un nouvel onglet ↗</a></div>` : `<div class="exam-pdf-empty"><div><b>Aucun PDF joint</b><p class="mu">${sujet.pdfSujetUrl ? "Le fichier PDF n’est pas disponible." : "Le sujet est affiché dans les questions à droite."}</p></div></div>`}
       </section>
-      <div class="exam-answers"><div class="ev-message"><b>Copie d’examen</b> — ${exs.length} exercice(s), ${sujet.questions.length} question(s). Barème total : ${nb(sujet.bareme_total || 20)} points.${sujet.annale && !sujet.pdfQuestionsReelles ? `<p class="mu">Le PDF n’a pas pu être découpé automatiquement (protection CORS ou scan). Les questions affichées proviennent du résumé catalogue : utilisez « Ajouter une question » pour saisir les parties A/B et les questions exactes visibles dans le PDF.</p>` : ""}</div>
+      <div class="exam-answers"><div class="ev-message"><b>Copie d’examen</b> — ${exs.length} exercice(s), ${sujet.questions.length} question(s). Barème total : ${nb(sujet.bareme_total || 20)} points.${sujet.annale && !sujet.pdfQuestionsReelles ? `<p class="mu">Le site ne peut pas lire automatiquement ce PDF distant (restriction CORS). Sélectionnez le même PDF depuis votre appareil pour extraire les exercices, parties et questions. Les réponses déjà saisies seront conservées.</p><label class="exam-pdf-import">📥 Importer le PDF depuis l’appareil <input type="file" accept="application/pdf,.pdf" onchange="EVAL.importerPdfAnnale(this)"></label>` : ""}</div>
         ${answers}
         <div class="ev-actions"><button onclick="EVAL.soumettre()">Remettre la copie</button></div>
       </div>
@@ -1012,8 +1012,9 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     box.innerHTML = "<p>⏳ Chargement du moteur Python…</p>";
     try {
       if (!EXAM_PY_WORKER) {
-        const pyodideUrl = "https://cdn.jsdelivr.net/pyodide/v0.25.1/full/";
-        const src = `importScripts(${JSON.stringify(pyodideUrl + "pyodide.js")}); loadPyodide({indexURL:${JSON.stringify(pyodideUrl)}}).then(py=>{onmessage=e=>{let out=[];py.setStdout({batched:s=>out.push(s)});try{py.runPython(e.data.code);postMessage({out:out.join("\\n")})}catch(err){postMessage({error:String(err)})}};postMessage({ready:true})}).catch(e=>postMessage({fatal:String(e)}));`;
+        const localPy = new URL("libs/pyodide/", location.href).href;
+        const cdnPy = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+        const src = `const LOC=${JSON.stringify(localPy)},CDN=${JSON.stringify(cdnPy)};let BASE=LOC;try{importScripts(LOC+"pyodide.js")}catch(e){BASE=CDN;importScripts(CDN+"pyodide.js")}const boot=()=>loadPyodide({indexURL:BASE}).catch(e=>{if(BASE===LOC){BASE=CDN;return loadPyodide({indexURL:CDN})}throw e});boot().then(py=>{onmessage=e=>{let out=[];py.setStdout({batched:s=>out.push(s)});try{const value=py.runPython(e.data.code);postMessage({out:out.join("\\n"),value:value==null?"":String(value)})}catch(err){postMessage({error:String(err)})}};postMessage({ready:true})}).catch(e=>postMessage({fatal:String(e)}));`;
         const worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
         EXAM_PY_WORKER = await new Promise((resolve, reject) => {
           const timer = setTimeout(() => { worker.terminate(); reject(new Error("Chargement Python trop long.")); }, 90000);
@@ -1028,7 +1029,8 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         worker.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
         worker.postMessage({ code: input.value });
       });
-      box.innerHTML = `<pre>${esc(result.error || result.out || "(aucun affichage — utilisez print())")}</pre>`;
+      const affichage = [result.out, result.value ? "Résultat : " + result.value : ""].filter(Boolean).join("\n");
+      box.innerHTML = `<pre>${esc(result.error || affichage || "(aucun affichage — utilisez print() ou laissez une expression à la dernière ligne)")}</pre>`;
       if (!result.error) saisirCode(id, input.value);
     } catch (e) { box.textContent = e.message || String(e); }
   }
@@ -1197,8 +1199,9 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
         numero++;
         const extrait = corps.split("\n").find((x) => x.trim()) || "";
         qs.push({ id: `annq${qs.length + 1}`, ex: exercice, ex_num: exercice, num: numero, partie,
-          titre: [partie ? `Partie ${partie}` : "", extrait.replace(/^\d{1,2}[.)]?\s*/, "").slice(0, 95)].filter(Boolean).join(" — "),
-          text: corps, points: pointsDe(corps), type: /\bdef\s+|\bSELECT\b|\bPython\b|\bSQL\b/i.test(corps) ? "code" : "text",
+          titre: extrait.replace(/^\d{1,2}[.)]?\s*/, "").slice(0, 95),
+          text: corps, points: pointsDe(corps), editable: true,
+          type: /\bdef\s+|\bSELECT\b|\bPython\b|\bSQL\b/i.test(corps) ? "code" : "text",
           mode: /\bSELECT\b|\bSQL\b/i.test(corps) ? "sql" : /\bdef\s+|\bPython\b/i.test(corps) ? "python" : null });
       }
       courant = null;
@@ -1208,7 +1211,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
       const ex = line.match(/^exercice\s*(?:n[°º]?\s*)?(\d{1,2})\b\s*[:.)—–-]?\s*(.*)$/i);
       if (ex) { pousser(); exercice = parseInt(ex[1], 10) || exercice; numero = 0; partie = ""; continue; }
       const p = line.match(/^partie\s+([A-Z0-9]+)\b\s*[:.)—–-]?\s*(.*)$/i);
-      if (p) { pousser(); partie = p[1].toUpperCase() + (p[2] ? " — " + p[2].slice(0, 90) : ""); continue; }
+      if (p) { pousser(); partie = "Partie " + p[1].toUpperCase() + (p[2] ? " — " + p[2].slice(0, 90) : ""); continue; }
       const q = line.match(/^(?:question\s*)?(\d{1,2})\s*[.) :]\s+(.+)$/i);
       if (q && line.length < 360) { pousser(); courant = { text: q[2] }; continue; }
       if (courant) courant.text += (courant.text ? "\n" : "") + line;
@@ -1218,8 +1221,43 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
     const total = qs.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
     const suggere = total === 0 || Math.abs(total - 20) > 0.5;
     if (total > 0 && !suggere) qs.forEach((q) => { q.points = Number(q.points) || 0; });
-    else qs.forEach((q) => { q.points = Math.round((20 / qs.length) * 100) / 100; });
+    else {
+      const exercices = [...new Set(qs.map((q) => q.ex))];
+      const enveloppe = 20 / exercices.length;
+      exercices.forEach((ex) => {
+        const groupe = qs.filter((q) => q.ex === ex);
+        groupe.forEach((q, i) => { q.points = i === groupe.length - 1
+          ? Math.round((enveloppe - groupe.slice(0, -1).reduce((s, z) => s + z.points, 0)) * 100) / 100
+          : Math.round(enveloppe / groupe.length * 100) / 100; });
+      });
+    }
     return { questions: qs, bareme_total: 20, bareme_suggere: suggere };
+  }
+
+  async function importerPdfAnnale(input) {
+    const fichier = input && input.files && input.files[0];
+    if (!fichier || !S.sujet || !S.sujet.annale) return;
+    if (fichier.size > 20 * 1024 * 1024) { alert("Le PDF dépasse la limite de 20 Mo."); input.value = ""; return; }
+    S.chargement = "Lecture du PDF local et extraction des questions…"; afficher();
+    try {
+      const donnees = await fichier.arrayBuffer();
+      const pages = await extrairePdf(donnees, "annale-upload-" + Date.now() + ".pdf");
+      const resultat = parserQuestionsAnnale((pages || []).map((p) => p.texte).join("\n"));
+      if (!resultat || !resultat.questions.length) throw new Error("Aucune question numérotée n’a été reconnue. Le document est peut-être un scan image.");
+      S.sujet.questions = resultat.questions;
+      S.sujet.pdfQuestionsReelles = true;
+      S.sujet.bareme_suggere = resultat.bareme_suggere;
+      S.sujet.mode_questions = resultat.bareme_suggere
+        ? "Questions extraites du PDF local · barème indicatif réparti par exercice et question (modifiable)"
+        : "Questions et barème extraits du PDF";
+      const sujets = lire(CLE_SUJETS, []), i = sujets.findIndex((x) => x.id === S.sujet.id);
+      if (i >= 0) sujets[i] = S.sujet; else sujets.push(S.sujet);
+      ecrire(CLE_SUJETS, sujets);
+      if (S.copie) { S.copie.reponses = S.reponses; ecrire(CLE_SESSION, S.copie); }
+      S.chargement = ""; afficher();
+    } catch (e) {
+      S.chargement = ""; afficher(); alert("Extraction impossible : " + (e.message || e));
+    }
   }
 
   async function questionsDepuisPdf(url) {
@@ -1318,7 +1356,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
 
   return {
     init, import: importVue, importLibre, importProf, lancerLibre, ouvrirParCode, retour, retourAccueil, fichier, analyser, publier: publierSujet,
-    enregistrerAgent, testerAgent, saisir, saisirCode, modifierQuestion, ajouterQuestion, runExamPython, ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
+    enregistrerAgent, testerAgent, saisir, saisirCode, modifierQuestion, ajouterQuestion, runExamPython, importerPdfAnnale, parserQuestionsAnnale, ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
     telecharger: telechargerDossier, relancer, supprimer, exporter: exporterSujet, importerJson: importerSujetJson,
     // API de test / d'intégration
     decouper, decouperCorrige, genererSujet, corrigerFourni, corrigerIndicatif, bilan,
