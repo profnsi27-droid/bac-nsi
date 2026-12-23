@@ -277,6 +277,7 @@ results.push({ name: "contenu pleine largeur", pass: /main\{flex:1;min-width:0;w
 const seriesSchema = fs.readFileSync(path.join(root, "supabase", "schema.sql"), "utf8");
 results.push({ name: "séries Terminale enseignant/élève", pass: /function vueSeries\(/.test(html) && /series:vueSeries/.test(html) && /function creerSerie\(/.test(html) && /function soumettreSerie\(/.test(html) && /function telechargerSeriePDF\(/.test(html) && /Télécharger la fiche PDF/.test(html) && /exercise_series_attempts/.test(seriesSchema) && /pdf_path text/.test(seriesSchema) && /corrigerSerie/.test(evaluateur) && /series-module-custom/.test(html) && /series-pdf/.test(html) && /function lancerSerieChoisie\(/.test(html) && /function telechargerPdfFourni\(/.test(html) });
 results.push({ name: "séries PDF lisibles et choix visible", pass: /\.series-choice\{display:grid/.test(html) && /\.series-student-picks\{display:grid/.test(html) && /data-series-student-pick/.test(html) && /Télécharger le PDF du professeur/.test(html) });
+results.push({ name: "menu enseignant accès séries PDF", pass: /if\(T\(\)\)h\+=sec\("Enseignant"\)[^\n]+it\("series","📚 Séries PDF par module"\)/.test(html) });
 
 setTimeout(() => {
   let fail = 0;
