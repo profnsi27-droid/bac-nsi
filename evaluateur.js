@@ -1356,7 +1356,7 @@ ${copie.note_corrige ? `<p class="mu">${esc(copie.note_corrige)}</p>` : ""}
 
   return {
     init, import: importVue, importLibre, importProf, lancerLibre, ouvrirParCode, retour, retourAccueil, fichier, analyser, publier: publierSujet,
-    enregistrerAgent, testerAgent, saisir, saisirCode, modifierQuestion, ajouterQuestion, runExamPython, importerPdfAnnale, parserQuestionsAnnale, ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
+    enregistrerAgent, testerAgent, saisir, saisirCode, modifierQuestion, ajouterQuestion, runExamPython, importerPdfAnnale, parserQuestionsAnnale, extraireTextePdf: async (bytes, nom) => extrairePdf(bytes, nom), ouvrir, ouvrirAnnale, reprendre, abandonner, soumettre,
     telecharger: telechargerDossier, relancer, supprimer, exporter: exporterSujet, importerJson: importerSujetJson,
     // API de test / d'intégration
     decouper, decouperCorrige, genererSujet, corrigerFourni, corrigerIndicatif, bilan,

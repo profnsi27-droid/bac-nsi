@@ -489,11 +489,13 @@ create table if not exists public.exercise_series (
   module text not null,
   level text not null default 'T' check (level = 'T'),
   exercise_ids jsonb not null default '[]'::jsonb,
+  pdf_exercises jsonb not null default '[]'::jsonb,
   pdf_path text,
   published boolean not null default false,
   created_at timestamptz not null default now()
 );
 alter table public.exercise_series add column if not exists pdf_path text;
+alter table public.exercise_series add column if not exists pdf_exercises jsonb not null default '[]'::jsonb;
 create table if not exists public.exercise_series_attempts (
   id uuid primary key default gen_random_uuid(),
   series_id uuid not null references public.exercise_series(id) on delete cascade,
