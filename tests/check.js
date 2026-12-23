@@ -68,8 +68,8 @@ const code = `
 (async () => {
   const parsedAnnale = EVAL.parserQuestionsAnnale("Exercice 1 : SQL\\nPartie A : Base pizzeria\\n1. Écrire une requête SELECT pour compter les commandes.\\n2. Filtrer les pizzas livrées.\\nExercice 2 : Algorithmes\\nPartie B\\n1. Définir la fonction récursive LCS.\\n2. Donner la complexité.");
   __res("annale extraction questions/parties et barème par question", !!parsedAnnale && parsedAnnale.questions.length === 4 && parsedAnnale.questions[0].partie.includes("Partie A") && parsedAnnale.questions[2].ex === 2 && Math.abs(parsedAnnale.questions.filter(q => q.ex === 1).reduce((s,q) => s+q.points,0)-10)<0.02);
-  const pdfSeries = segmenterExercicesPDF("Exercice 1 : Arbres\\nParcours infixe et hauteur.\\nExercice 2 : SQL\\nÉcrire une requête SELECT.");
-  __res("PDF série découpé en exercices sélectionnables", pdfSeries.length === 2 && pdfSeries[0].title.includes("Arbres") && pdfSeries[1].text.includes("SELECT") && Math.abs(pdfSeries.reduce((s,x)=>s+x.points,0)-20)<0.02);
+  const pdfSeries = segmenterExercicesPDF("Exercice 1 : Arbres\\nPage 1 / 39\\nParcours infixe et hauteur.\\nExercice 2 : SQL\\nÉcrire une requête SELECT.");
+  __res("PDF série découpé en exercices sélectionnables", pdfSeries.length === 2 && pdfSeries[0].title.includes("Arbres") && pdfSeries[1].text.includes("SELECT") && !pdfSeries[0].text.includes("Page 1 / 39") && Math.abs(pdfSeries.reduce((s,x)=>s+x.points,0)-20)<0.02);
   const pages = Object.keys(VIEW);
   for (const k of pages) {
     page = k; sjTab = "ex";
@@ -97,6 +97,9 @@ const code = `
   prof={role:"teacher",approved:true};await go();
   __res("accès création série depuis exercices Terminale enseignant", /Séries d’exercices par module/.test(G("v").innerHTML) && G("v").innerHTML.includes("Créer / gérer mes séries"));
   prof={role:"student",approved:true};
+  SERIES_ACTIVE={title:"Série test",module:"Arbres",selected_ids:["ser-ex1"],pdf_signed_url:"https://pdf.example/sujet.pdf"};SERIES_EXERCISES=[{id:"ser-ex1",title:"Arbre binaire",statement:"Énoncé test",points:2,courses:{title:"Arbres"}}];SERIES_ATTEMPT={answers:{}};page="series";await go();
+  __res("épreuve série avec PDF à gauche et réponses à droite", /series-exam-layout/.test(G("v").innerHTML) && /series-exam-pdf/.test(G("v").innerHTML) && /data-series-answer/.test(G("v").innerHTML) && /pdf.example/.test(G("v").innerHTML));
+  SERIES_ACTIVE=null;SERIES_EXERCISES=[];SERIES_ATTEMPT=null;
   resLevel="T";page="ressources";await go();
   __res("ressources du parcours Terminale", /Ressources complémentaires — Terminale/.test(G("v").innerHTML) && /Aucune ressource/.test(G("v").innerHTML));
   sjLevel="P";lv="P";sjTab="ex";page="sujets";await go();const sujetsP=G("v").innerHTML;
