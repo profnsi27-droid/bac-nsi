@@ -66,6 +66,8 @@ const ok = (name, cond, extra = "") => results.push({ name, pass: !!cond, extra 
 
 const code = `
 (async () => {
+  const parsedAnnale = EVAL.parserQuestionsAnnale("Exercice 1 : SQL\\nPartie A : Base pizzeria\\n1. Écrire une requête SELECT pour compter les commandes.\\n2. Filtrer les pizzas livrées.\\nExercice 2 : Algorithmes\\nPartie B\\n1. Définir la fonction récursive LCS.\\n2. Donner la complexité.");
+  __res("annale extraction questions/parties et barème par question", !!parsedAnnale && parsedAnnale.questions.length === 4 && parsedAnnale.questions[0].partie.includes("Partie A") && parsedAnnale.questions[2].ex === 2 && Math.abs(parsedAnnale.questions.filter(q => q.ex === 1).reduce((s,q) => s+q.points,0)-10)<0.02);
   const pages = Object.keys(VIEW);
   for (const k of pages) {
     page = k; sjTab = "ex";
@@ -271,7 +273,7 @@ try {
 results.push({ name: "navigation latérale défilante", pass: /overflow-y:auto/.test(html) && html.includes("navEl.scrollTop=oldScroll") && html.includes("getBoundingClientRect") });
 results.push({ name: "contenu pleine largeur", pass: /main\{flex:1;min-width:0;width:100%/.test(html) && html.includes("body.nav-collapsed main#v{width:100%;max-width:none") });
 const seriesSchema = fs.readFileSync(path.join(root, "supabase", "schema.sql"), "utf8");
-results.push({ name: "séries Terminale enseignant/élève", pass: /function vueSeries\(/.test(html) && /series:vueSeries/.test(html) && /function creerSerie\(/.test(html) && /function soumettreSerie\(/.test(html) && /exercise_series_attempts/.test(seriesSchema) && /corrigerSerie/.test(evaluateur) });
+results.push({ name: "séries Terminale enseignant/élève", pass: /function vueSeries\(/.test(html) && /series:vueSeries/.test(html) && /function creerSerie\(/.test(html) && /function soumettreSerie\(/.test(html) && /function telechargerSeriePDF\(/.test(html) && /Télécharger la fiche PDF/.test(html) && /exercise_series_attempts/.test(seriesSchema) && /corrigerSerie/.test(evaluateur) });
 
 setTimeout(() => {
   let fail = 0;
