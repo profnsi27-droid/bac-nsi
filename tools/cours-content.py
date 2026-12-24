@@ -216,6 +216,144 @@ Pour vous entraîner : construisez un dictionnaire d'adjacence à partir d'une l
     },
     # =====================================================================
     {
+        "id": "c-algo-graphes",
+        "title": "Algorithmes sur les graphes",
+        "level": "T",
+        "theme": "Algorithmique",
+        "summary": "Les trois parcours (récursif, file, pile), recherche de chemin, énumération de tous les chemins, plus court chemin pondéré, connexité et cycles.",
+        "sources": [
+            ("Cours de Gilles Lassus — Graphes", G + "T1_Structures_de_donnees/1.4_Graphes/cours/"),
+            ("TP Labyrinthe (graphes)", G + "T1_Structures_de_donnees/1.4_Graphes/TP_Labyrinthe/"),
+            ("Pixees — graphes", PIX + "graphes/"),
+            ("e-nsi — exercices de type bac", ENSI),
+        ],
+        "content": """Algorithmes sur les graphes
+Le chapitre « Graphes » a posé le vocabulaire et les deux grands parcours. Ici on programme ce que le bac attend : les trois parcours à connaître par cœur (récursif, file, pile), la recherche de chemin, l'énumération de tous les chemins d'un graphe pondéré et le plus court chemin. Tout se joue sur le dictionnaire d'adjacence.
+
+PARTIE 1. LES TROIS PARCOURS À CONNAÎTRE PAR CŒUR
+1. RÉCURSIF, FILE, PILE
+Le même graphe peut être visité dans des ordres différents selon la structure utilisée et le moment du marquage. Les trois versions ci-dessous sont celles d'un devoir surveillé de Terminale : elles doivent être sues par cœur.
+- le parcours récursif marque le sommet dès l'entrée et descend à fond : c'est un parcours en profondeur ;
+- le parcours avec une file marque dès l'enfilement et explore couche par couche : c'est le parcours en largeur ;
+- le parcours avec une pile marque au dépilement : les voisins ressortent en ordre inverse.
+2. LE CODE DES TROIS VERSIONS
+Les fonctions utilisent la file du module collections : pensez à « from collections import deque ».
+  def parcours_recursif(g, depart, visites=None):
+      if visites is None:
+          visites = []
+      visites.append(depart)
+      for v in g[depart]:
+          if v not in visites:
+              parcours_recursif(g, v, visites)
+      return visites
+  def parcours_largeur(g, depart):
+      file = deque([depart])
+      decouverts = {depart}
+      affiche = []
+      while file:
+          s = file.popleft()
+          affiche.append(s)
+          for v in g[s]:
+              if v not in decouverts:
+                  decouverts.add(v)
+                  file.append(v)
+      return affiche
+  def parcours_pile(g, depart):
+      pile = [depart]
+      visites = set()
+      affiche = []
+      while pile:
+          s = pile.pop()
+          if s not in visites:
+              visites.add(s)
+              affiche.append(s)
+              for v in g[s]:
+                  if v not in visites:
+                      pile.append(v)
+      return affiche
+3. RETENIR
+- l'ordre d'affichage dépend du moment du marquage (entrée, enfilement, dépilement) et de la structure : la file explore en largeur, la pile explore en profondeur avec les voisins inversés ;
+- les trois parcours visitent exactement les sommets accessibles depuis le départ : même ensemble obtenu, ordres différents ;
+- les voisins sont pris dans l'ordre du dictionnaire (ou alphabétique) : c'est ce qui rend l'exercice prévisible et vérifiable.
+
+PARTIE 2. EXISTE-T-IL UN CHEMIN ?
+1. UNE FONCTION DE RECHERCHE DE CHEMIN
+Une variation du parcours récursif répond à la question « peut-on aller de A à B ? » :
+  def existe_chemin(g, depart, arrive, visites=None):
+      if depart == arrive:
+          return True
+      if visites is None:
+          visites = set()
+      visites.add(depart)
+      for v in g[depart]:
+          if v not in visites and existe_chemin(g, v, arrive, visites):
+              return True
+      return False
+2. RETENIR
+- « existe-t-il un chemin… » est un problème de décision : la fonction renvoie True ou False ;
+- l'ensemble des sommets déjà visités est indispensable : sans lui, la fonction tournerait en rond dès que le graphe contient un cycle.
+
+PARTIE 3. TOUS LES CHEMINS ET LE PLUS COURT
+1. ÉNUMÉRER TOUS LES CHEMINS SIMPLES
+Un chemin simple ne repasse jamais par un sommet déjà visité. La récursion construit le chemin courant avec chemin + [v], qui crée une nouvelle liste à chaque appel : c'est ce qui permet le retour arrière.
+  def tous_chemins(g, depart, arrive):
+      def aux(s, chemin):
+          if s == arrive:
+              return [chemin]
+          res = []
+          for v in g[s]:
+              if v not in chemin:
+                  res.extend(aux(v, chemin + [v]))
+          return res
+      return aux(depart, [depart])
+2. LE PLUS COURT CHEMIN DANS UN GRAPHE PONDÉRÉ
+Dans un réseau routier, les arêtes portent des distances : le graphe devient un dictionnaire de dictionnaires (sommet, voisin, poids). On additionne les poids le long du chemin, puis on prend le minimum :
+  def longueur_chemin(reseau, chemin):
+      total = 0
+      for i in range(1, len(chemin)):
+          total += reseau[chemin[i - 1]][chemin[i]]
+      return total
+  def chemin_plus_court(reseau, depart, arrive):
+      candidats = [(longueur_chemin(reseau, c), c) for c in tous_chemins(reseau, depart, arrive)]
+      return min(candidats)
+Le min compare d'abord le premier élément des couples, donc la longueur : il renvoie le couple (longueur, chemin) gagnant.
+3. RETENIR
+- un graphe à n sommets possède au plus n! chemins simples : le nombre est fini, donc l'énumération est calculable, mais le coût explose dès que n grandit ;
+- min sur des couples (longueur, chemin) trie par longueur d'abord : une astuce de comparaison à connaître ;
+- sur de grands graphes pondérés, on remplace la force brute par l'algorithme de Dijkstra (hors programme de NSI).
+
+PARTIE 4. APPLICATIONS CLASSIQUES
+1. CONNEXITÉ
+Un graphe non orienté est connexe si un parcours depuis un sommet quelconque atteint tous les autres :
+  def est_connexe(g):
+      for s in g:
+          if len(parcours_largeur(g, s)) != len(g):
+              return False
+      return True
+2. DÉTECTER UN CYCLE (GRAPHE NON ORIENTÉ)
+Pendant un parcours en profondeur, recontrer un sommet déjà visité autre que le sommet d'où l'on vient signale un cycle :
+  def contient_cycle(g):
+      visites = set()
+      for s in g:
+          if s not in visites and cherche_cycle(g, s, visites, None):
+              return True
+      return False
+  def cherche_cycle(g, s, visites, parent):
+      visites.add(s)
+      for v in g[s]:
+          if v == parent:
+              continue
+          if v in visites or cherche_cycle(g, v, visites, s):
+              return True
+      return False
+3. COMPLEXITÉ
+- un parcours, largeur ou profondeur, est en O(n + m) : chaque sommet et chaque arête sont traités au plus une fois ;
+- la connexité et la détection de cycle sont de simples parcours : même complexité O(n + m) ;
+- l'énumération de tous les chemins est en O(n!) au pire cas : réservée aux petits graphes.
+Pour vous entraîner : refaites le devoir surveillé n°7 en version interactive (bouton ci-dessous, ou menu Terminale) : matrices d'adjacence à compléter, ordres de parcours à reconstruire en cliquant sur le graphe, plus court chemin animé pas à pas. Puis écrivez une fonction voisins_tries(g, s) et vérifiez que vos trois parcours donnent les ordres annoncés sur un graphe à six sommets.""",
+    },
+    # =====================================================================
+    {
         "id": "c-piles-files",
         "title": "Listes, piles et files",
         "level": "T",
