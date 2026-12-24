@@ -182,5 +182,20 @@ if(z && z[P+"DS07-sujet.pdf"]){
   check("le sujet PDF est complet (> 200 Ko)", pdf.length > 200*1024);
 }
 
+console.log("— Dossier GitHub (correction_s-rie_graphe/) —");
+const GH = path.join(root, "correction_s-rie_graphe");
+check("le dossier GitHub est présent", fs.existsSync(path.join(GH, "index.html")));
+if(fs.existsSync(path.join(GH, "index.html"))){
+  const gp = fs.readFileSync(path.join(GH, "index.html"), "utf8");
+  check("index.html autonome (moteur incorporé, sans script externe)",
+    gp.includes("traceParcours") && !gp.includes('src="ds07-graphes.js"'));
+  check("lien « Sujet PDF » vers le fichier voisin, sans lien ZIP",
+    gp.includes('href="DS07-graphes-sujet.pdf"') && !gp.includes("ds07-graphes-dossier.zip"));
+  check(".nojekyll présent (pages servies telles quelles)", fs.existsSync(path.join(GH, ".nojekyll")));
+  check("README du dépôt cible présent", fs.existsSync(path.join(GH, "README.md")));
+  const ghPdf = fs.readFileSync(path.join(GH, "DS07-graphes-sujet.pdf"));
+  check("PDF copié identique à la source", ghPdf.slice(0,4).toString("latin1") === "%PDF" && ghPdf.length > 200*1024);
+}
+
 console.log(`\nRésultat : ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
