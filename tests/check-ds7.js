@@ -4,6 +4,7 @@
 const fs = require("fs");
 const vm = require("vm");
 const path = require("path");
+const zlib = require("zlib");
 
 const root = path.resolve(__dirname, "..");
 const src = fs.readFileSync(path.join(root, "ds07-graphes.js"), "utf8");
@@ -126,6 +127,60 @@ console.log("— Barème —");
 const tot = Object.values(D.PTS).reduce((a,b)=>a+b,0);
 check(`le barème vaut exactement 20 points (ici ${Math.round(tot*1000)/1000})`, Math.abs(tot-20) < 1e-9);
 check("25 questions notables", D.NB_QUESTIONS === 25);
+
+console.log("— Dossier téléchargeable —");
+const ZIP = path.join(root, "ds07-graphes-dossier.zip");
+check("le zip est présent", fs.existsSync(ZIP));
+const zipBuf = fs.readFileSync(ZIP);
+check("le zip fait au moins 100 Ko", zipBuf.length > 100*1024);
+
+/* lecture minimale du ZIP : annuaire central + données déflatées (zlib) */
+function zipEntries(buf){
+  let eocd = -1;
+  for(let i = buf.length-22; i >= Math.max(0, buf.length-65557); i--){
+    if(buf.readUInt32LE(i) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd+10);
+  let off = buf.readUInt32LE(eocd+16);
+  const map = {};
+  for(let k=0;k<count;k++){
+    if(buf.readUInt32LE(off) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(off+10);
+    const csize = buf.readUInt32LE(off+20), usize = buf.readUInt32LE(off+24);
+    const nlen = buf.readUInt16LE(off+28), elen = buf.readUInt16LE(off+30), clen = buf.readUInt16LE(off+32);
+    const lho = buf.readUInt32LE(off+42);
+    const name = buf.slice(off+46, off+46+nlen).toString("utf8");
+    const deb = lho+30+nlen+elen;
+    map[name] = { method, usize, data: buf.slice(deb, deb+csize) };
+    off += 46 + nlen + elen + clen;
+  }
+  return map;
+}
+const z = zipEntries(zipBuf);
+check("annuaire central lisible", !!z);
+const P = "DS07-NSI-graphes/";
+const attendus = [P+"DS07-NSI-correction-interactive.html", P+"LISEZ-MOI.txt", P+"DS07-sujet.pdf"];
+check("les 3 fichiers du dossier sont présents", !!z && attendus.every(n => z[n]));
+if(z && z[P+"DS07-NSI-correction-interactive.html"]){
+  const st = z[P+"DS07-NSI-correction-interactive.html"];
+  const page = zlib.inflateRawSync(st.data).toString("utf8");
+  check("la page autonome contient le moteur de parcours", page.includes("traceParcours"));
+  check("la page autonome est marquée hors ligne (DS7_STANDALONE)", page.includes("DS7_STANDALONE"));
+  check("la page autonome n'a plus de script externe", !page.includes('src="ds07-graphes.js"'));
+  check("la page autonome garde le bouton dossier", page.includes("btnZip"));
+  check("la page autonome fait plus de 100 Ko déflatée", st.usize > 100*1024);
+}
+if(z && z[P+"LISEZ-MOI.txt"]){
+  const lm = zlib.inflateRawSync(z[P+"LISEZ-MOI.txt"].data).toString("utf8");
+  const lmBas = lm.toLowerCase();
+  check("lisez-moi : consignes d'utilisation présentes", lmBas.includes("double-clique") && lmBas.includes("sans connexion") && lm.length > 800);
+}
+if(z && z[P+"DS07-sujet.pdf"]){
+  const pdf = zlib.inflateRawSync(z[P+"DS07-sujet.pdf"].data);
+  check("le sujet PDF est un vrai PDF (%PDF en tête)", pdf.slice(0,4).toString("latin1") === "%PDF");
+  check("le sujet PDF est complet (> 200 Ko)", pdf.length > 200*1024);
+}
 
 console.log(`\nRésultat : ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

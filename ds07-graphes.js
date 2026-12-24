@@ -1707,6 +1707,14 @@ function boot(){
     if(confirm("Effacer toutes tes réponses et ton score ?")){ localStorage.removeItem(CLE); location.reload(); }
   });
   $("#btnPrint").addEventListener("click", () => window.print());
+  const btnZip = $("#btnZip");
+  if(btnZip && window.DS7_STANDALONE){
+    /* dans la version hors ligne du dossier, la page EST le téléchargement */
+    btnZip.addEventListener("click", e => {
+      e.preventDefault();
+      toast("💾 Cette page EST le dossier : garde-la (Ctrl+S / ⌘S) — tout fonctionne hors ligne.");
+    });
+  }
   $("#btnErr").addEventListener("click", () => {
     const bad = Object.keys(PTS).find(qid => S.score[qid] && (S.score[qid].klass==="ko" || S.score[qid].klass==="mid"));
     const el = bad ? document.getElementById("q-"+bad) : null;
