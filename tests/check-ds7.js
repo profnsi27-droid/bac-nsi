@@ -1,0 +1,131 @@
+/* Vérification hors navigateur de la page ds07-graphes.html :
+   le simulateur de parcours reproduit les sorties du corrigé officiel,
+   les correcteurs attribuent les bonnes notes, les données sont cohérentes. */
+const fs = require("fs");
+const vm = require("vm");
+const path = require("path");
+
+const root = path.resolve(__dirname, "..");
+const src = fs.readFileSync(path.join(root, "ds07-graphes.js"), "utf8");
+const ctx = { console, globalThis: {} };
+ctx.globalThis = ctx;
+vm.createContext(ctx);
+vm.runInContext(src, ctx, { filename: "ds07-graphes.js" });
+const D = ctx.DS7;
+if(!D) { console.error("✗ DS7 non exporté (le contexte a un DOM fantôme ?)"); process.exit(1); }
+
+let ok = 0, ko = 0;
+const check = (nom, cond) => {
+  if(cond){ ok++; console.log("  ✓", nom); }
+  else { ko++; console.error("  ✗", nom); }
+};
+
+console.log("— Simulateur de parcours vs corrigé officiel —");
+const SORTIES = {
+  "parcours_1(G, b)": { k:1, g:"G", d:"b", exp:"bdeacf" },
+  "parcours_1(G, e)": { k:1, g:"G", d:"e", exp:"eabdfc" },
+  "parcours_2(G, b)": { k:2, g:"G", d:"b", exp:"bdefac" },
+  "parcours_3(G, b)": { k:3, g:"G", d:"b", exp:"bfeacd" },
+  "parcours_2(L, a)": { k:2, g:"L", d:"a", exp:"azengfkdb" },
+  "parcours_3(L, d)": { k:3, g:"L", d:"d", exp:"dgnzeakfb" },
+};
+for(const [nom, {k,g,d,exp}] of Object.entries(SORTIES)){
+  const st = D.traceParcours(k, D.ADJ[g], d);
+  const got = D.sortieDe(st).join("");
+  check(`${nom} → ${got} (attendu ${exp})`, got === exp);
+  check(`${nom} : chaque étape porte un instantané complet`, st.every(s => Array.isArray(s.out) && Array.isArray(s.vis || []) ));
+}
+
+console.log("— Données des graphes —");
+check("matrice de G = 10 arêtes orientées", D.MAT_G.flat().reduce((a,b)=>a+b,0) === 10);
+check("successeurs de G ↔ matrice de G", D.ORD_LIKE_OK === undefined);
+check("e → a est dans la matrice (ligne e, col a)", D.MAT_G[4][0] === 1);
+check("matrice Q3 = 12 arcs (graphe orienté)", D.MAT_Q3.flat().reduce((a,b)=>a+b,0) === 12);
+check("arêtes attendues question 2 : ab ac ae bd ce", D.EDGES_Q2.join(",") === "ab,ac,ae,bd,ce");
+const L = D.longueurChemin(D.RESEAU, ["A","D","F","E","H","I"]);
+check("longueur A-D-F-E-H-I = 990", L === 990);
+const min = D.cheminsTries(D.RESEAU, "A", "I")[0];
+check("plus court chemin A→I = 680 km par A-B-E-G-I",
+  min.longueur === 680 && min.chemin.join("") === "ABEGI");
+check("tous les chemins A→I énumérés (>= 20)", D.cheminsTries(D.RESEAU, "A", "I").length >= 20);
+
+console.log("— Kid-RSA —");
+const K = D.EXPECT.kid;
+check("M = 12×16⁻¹ = 191 et e×d ≡ 1 mod M", (K.e*K.d - 1) % K.M === 0);
+check("(1349×18245) mod 27093 = 12061", (K.e*18245) % K.n === K.C);
+check("(4664×3836) mod 27093 = 9724", (4664*K.d) % K.n === K.P);
+
+console.log("— Correcteurs —");
+const R = (qid, rep) => D.corriger(qid, rep);
+// matrices
+const resC = R("1c", { m: D.MAT_G });
+check("1c : matrice exacte → 1 pt", resC.pts === 1 && resC.klass === "ok");
+const mF = D.MAT_G.map(r => [...r]); mF[0][1] = 0;      // une erreur
+const resC2 = R("1c", { m: mF });
+check("1c : une erreur → crédit partiel", resC2.klass === "mid" && resC2.pts > 0 && resC2.pts < 1);
+check("1c : vide → non noté", R("1c", {}).klass === "vide");
+// tables
+const resA = R("1a", { succ: { a:"b, c, e", b:"d, e, f", c:"d", d:"e", e:"a", f:"e" } });
+check("1a : parfait → 0,5 pt", resA.pts === 0.5 && resA.klass === "ok");
+const resA2 = R("1a", { succ: { a:"b, c", b:"d,e,f", c:"d", d:"e", e:"a", f:"e" } });
+check("1a : a incomplet → partiel", resA2.klass === "mid" && Math.abs(resA2.pts - 5/12) < 0.01);
+// arêtes
+const resD = R("1d", { edges: D.EDGES_Q2 });
+check("1d : les 5 arêtes → 1 pt", resD.pts === 1);
+const resD2 = R("1d", { edges: ["ab","ac","ae","bd","ce","ad"] });
+check("1d : arête en trop → pénalisée sans être négatif", resD2.klass === "mid" && resD2.pts < 1 && resD2.pts >= 0);
+// parcours
+const resP = R("p1", { order: ["b","d","e","a","c","f"] });
+check("p1 : ordre exact → ⅓ pt", Math.abs(resP.pts - 1/3) < 1e-9 && resP.klass === "ok");
+const resP2 = R("p1", { order: ["b","d","e","a","f","c"] });
+check("p1 : divergence → 0 avec explication positionnelle", resP2.pts === 0 && /affiche/.test(resP2.msg));
+// nombres
+check("2a : 990 exact", R("2a", { v:"990" }).klass === "ok");
+check("2a : « 990 » avec espace accepté", R("2a", { v:" 990 " }).klass === "ok");
+check("2a : 989 refusé", R("2a", { v:"989" }).klass === "ko");
+// trous de code
+const resE = R("2c", { b:["chemin[0]", "reseau[precedent][chemin[i]]", "chemin[i]"] });
+check("2c : 3 trous → 1 pt", resE.pts === 1);
+const resE2 = R("2c", { b:["chemin[0]", "reseau[chemin[i-1]][chemin[i]]", "chemin[i]"] });
+check("2c : variante acceptée pour le 2ᵉ trou", resE2.pts === 1);
+// code rédigé
+const resG = R("2d", { v:`def parcours(G, depart, arrive, lst_chemins, chemin=None):
+    if chemin == None:
+        chemin = [depart]
+    if depart == arrive:
+        lst_chemins.append((longueur_chemin(reseau, chemin), chemin))
+    for sommet in voisins(G, depart):
+        if sommet not in chemin:
+            parcours(G, sommet, arrive, lst_chemins, chemin + [sommet])` });
+check("2d : corrigé complet → 1,5 pt", resG.pts === 1.5 && resG.klass === "ok");
+check("2e : corrigé complet → 1,5 pt", R("2e", { v:"def chemin_plus_court(G, depart, arrive):\n    lst_chemins = []\n    parcours(G, depart, arrive, lst_chemins)\n    return min(lst_chemins)" }).pts === 1.5);
+// textes
+const resT = R("3b", { v:"Un problème indécidable est un problème de décision pour lequel il n'existe pas d'algorithme qui, pour chaque entrée, réponde par oui ou non." });
+check("3b : réponse du corrigé → 1 pt", resT.pts === 1 && resT.klass === "ok");
+const resT2 = R("3b", { v:"C'est compliqué." });
+check("3b : réponse vague → quasi 0", resT2.pts < 0.3);
+const resT3 = R("3d", { v:"On suppose halt(P,x) existe. contradiction(contradiction) : si halt renvoie True, while True boucle à l'infini ; si False, la fonction s'arrête après print. Dans les deux cas halt se trompe, c'est absurde : halt n'existe pas, le problème de l'arrêt est indécidable." });
+check("3d : démonstration complète → 1 pt", resT3.pts === 1);
+// choix + justification
+const resX = R("3a", { c:"oui", j:"Il y a un nombre fini de chemins simples (au plus n!), on peut calculer leurs longueurs et prendre la longueur maximale." });
+check("3a : oui + justification → 1 pt", Math.abs(resX.pts - 1) < 1e-9);
+check("3a : « non » → au plus 0,6", R("3a", { c:"non", j:"Il y a un nombre fini de chemins, factorielle, longueur maximale" }).pts <= 0.6);
+// 4a
+check("4a : ligne symétrique complète → 0,5", R("4a", { sp:"les deux utilisent la même clé", sa:"AES", ap:"", aa:"" }).pts === 0.5);
+check("4a : RSA reconnu", R("4a", { aa:"RSA" }).pts === 0.25);
+check("4a : clé publique + privée → 0,25", R("4a", { ap:"une clé publique chiffre, la clé privée déchiffre" }).pts === 0.25);
+// 4b
+check("4b : ordre parfait → 1 pt", R("4b", { order:[0,1,2,3,4] }).pts === 1);
+check("4b : deux étapes bien placées → 0,4", Math.abs(R("4b", { order:[0,1,4,2,3] }).pts - 0.4) < 1e-9);
+// 4c..4e
+check("4c : (n,e,d) exacts → 1 pt", R("4c", { M:"191", e:"1349", d:"3836", n:"27 093" }).pts === 1);
+check("4d : 12061 (avec espace) → 0,5", R("4d", { v:"12 061" }).pts === 0.5);
+check("4e : 9724 → 0,5", R("4e", { v:"9724" }).pts === 0.5);
+
+console.log("— Barème —");
+const tot = Object.values(D.PTS).reduce((a,b)=>a+b,0);
+check(`le barème vaut exactement 20 points (ici ${Math.round(tot*1000)/1000})`, Math.abs(tot-20) < 1e-9);
+check("25 questions notables", D.NB_QUESTIONS === 25);
+
+console.log(`\nRésultat : ${ok} OK, ${ko} échec(s)`);
+process.exit(ko ? 1 : 0);
