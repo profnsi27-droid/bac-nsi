@@ -18,12 +18,14 @@ et copier le contenu de correction_s-rie_graphe/ à la racine du dépôt cible.
 import pathlib
 import shutil
 import sys
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HTML = ROOT / "ds07-graphes.html"
 JS = ROOT / "ds07-graphes.js"
 PDF = ROOT / "data" / "sujets" / "DS07-graphes-sujet.pdf"
 OUT = ROOT / "correction_s-rie_graphe"
+OUT_ZIP = ROOT / "correction_s-rie_graphe.zip"
 
 html = HTML.read_text(encoding="utf-8")
 js = JS.read_text(encoding="utf-8")
@@ -133,8 +135,27 @@ pdf = (OUT / "DS07-graphes-sujet.pdf").read_bytes()
 if pdf[:4].decode("latin1") != "%PDF" or len(pdf) < 200*1024:
     sys.exit("✗ PDF copié invalide")
 
+# archive téléchargeable du dossier (un dossier n'est pas téléchargeable
+# dans une vue de dépôt ; le ZIP, oui) — .nojekyll inclus explicitement.
+with zipfile.ZipFile(OUT_ZIP, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+    for f in sorted(OUT.rglob("*")):
+        if f.is_file():
+            zf.writestr("correction_s-rie_graphe/" + f.relative_to(OUT).as_posix(), f.read_bytes())
+
+with zipfile.ZipFile(OUT_ZIP) as zf:
+    if zf.testzip() is not None:
+        sys.exit("✗ archive corrompue après écriture")
+    noms = set(zf.namelist())
+    for attendu in ("correction_s-rie_graphe/index.html",
+                    "correction_s-rie_graphe/DS07-graphes-sujet.pdf",
+                    "correction_s-rie_graphe/README.md",
+                    "correction_s-rie_graphe/.nojekyll"):
+        if attendu not in noms:
+            sys.exit(f"✗ {attendu} absent de l'archive")
+
 tot = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
 print(f"✓ {OUT.name}/ ({tot/1024:.0f} Ko) :")
 for f in sorted(OUT.rglob("*")):
     if f.is_file():
         print(f"   · {f.relative_to(OUT)}")
+print(f"✓ {OUT_ZIP.name} ({OUT_ZIP.stat().st_size/1024:.0f} Ko) : le dossier prêt à télécharger et pousser.")

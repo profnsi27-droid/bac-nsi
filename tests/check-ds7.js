@@ -196,6 +196,24 @@ if(fs.existsSync(path.join(GH, "index.html"))){
   const ghPdf = fs.readFileSync(path.join(GH, "DS07-graphes-sujet.pdf"));
   check("PDF copié identique à la source", ghPdf.slice(0,4).toString("latin1") === "%PDF" && ghPdf.length > 200*1024);
 }
+const GZIP = path.join(root, "correction_s-rie_graphe.zip");
+check("le zip du dossier GitHub est présent", fs.existsSync(GZIP));
+if(fs.existsSync(GZIP)){
+  const gzBuf = fs.readFileSync(GZIP);
+  const gz = zipEntries(gzBuf);
+  check("l'archive du dossier GitHub est lisible", !!gz);
+  if(gz){
+    check("les 4 fichiers (dont .nojekyll) sont dans l'archive",
+      ["correction_s-rie_graphe/index.html","correction_s-rie_graphe/DS07-graphes-sujet.pdf",
+       "correction_s-rie_graphe/README.md","correction_s-rie_graphe/.nojekyll"]
+      .every(n => gz[n]));
+    if(gz["correction_s-rie_graphe/index.html"]){
+      const gi = zlib.inflateRawSync(gz["correction_s-rie_graphe/index.html"].data).toString("utf8");
+      check("l'index.html de l'archive est le bon (autonome)",
+        gi.includes("traceParcours") && !gi.includes('src="ds07-graphes.js"'));
+    }
+  }
+}
 
 console.log(`\nRésultat : ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
