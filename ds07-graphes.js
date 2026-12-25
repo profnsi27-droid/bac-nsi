@@ -113,7 +113,7 @@ function traceP2(adj, depart){                 /* BFS : file, marque à l'enfile
     for(const v of adj[s]){
       if(!dec.has(v)){
         dec.add(v); file.push(v);
-        steps.push({ t:"enfile", v, file:[...file], vis:[...dec], out:[...out], line:"L7",
+        steps.push({ t:"enfile", from:s, v, file:[...file], vis:[...dec], out:[...out], line:"L7",
           vars:{ s, v },
           note:`Ligne 6 : ${v} pas encore découvert → ligne 7 : on le découvre et on l'enfile À DROITE de la file.` });
       } else {
@@ -148,7 +148,7 @@ function traceP3(adj, depart){                 /* DFS itératif : pile, marque a
     for(const v of adj[s]){
       if(!vis.has(v)){
         pile.push(v);
-        steps.push({ t:"empile", v, pile:[...pile], vis:[...vis], out:[...out], line:"L7",
+        steps.push({ t:"empile", from:s, v, pile:[...pile], vis:[...vis], out:[...out], line:"L7",
           vars:{ s, v },
           note:`Ligne 7 : ${v} non visité → on l'empile AU SOMMET. Comme la boucle ne marque pas tout de suite, les voisins ressortiront en ordre INVERSE.` });
       } else {
@@ -520,7 +520,7 @@ function edgeGeom(spec, e, r){
 function drawGraph(spec, opts={}){
   const r = spec.r || 17;
   const svg = svgEl("svg", { viewBox: spec.vb || `0 0 ${spec.w} ${spec.h}`, width:"100%",
-    style:`max-width:${spec.w}px`, role:"img", "aria-label":"graphe" });
+    style:`max-width:${opts.maxWidth||spec.w}px`, role:"img", "aria-label":"graphe" });
   const defs = svgEl("defs");
   const mk = svgEl("marker", { id:"arw"+Math.random().toString(36).slice(2,7), viewBox:"0 0 10 10",
     refX:"9", refY:"5", markerWidth:"7", markerHeight:"7", orient:"auto-start-reverse" });
@@ -793,12 +793,29 @@ const STRUCT_LIB = {
 };
 const structArray = (st) => st.calls !== undefined ? st.calls : st.pile !== undefined ? st.pile : st.file !== undefined ? st.file : null;
 
+/* coloration des sommets pour la légende : rouge = en cours, vert = affiché,
+   jaune = dans la pile/file mais PAS ENCORE visité (la file seule produit ça) */
+function nodeStateSim(api, st){
+  const vis = st.vis || [], arr = structArray(st) || [];
+  for(const id in api.nodes) api.nodes[id].classList.remove("vis","cur","pend","sel");
+  for(const id of vis) if(api.nodes[id]) api.nodes[id].classList.add("vis");
+  for(const id of arr) if(!vis.includes(id) && api.nodes[id]) api.nodes[id].classList.add("pend");
+  const cur = st.s || st.v || null;
+  if(cur && api.nodes[cur]) api.nodes[cur].classList.add("cur");
+}
+
 /* dessine une étape : ligne de code surlignée, variables en direct,
    structure (pile verticale / file horizontale), zones « visités »
    (acc = marqué mais pas encore affiché) et « affichés » (le résultat) */
 function paintStep(api, ui, steps, i, kind, prev){
   const st = steps[i];
-  nodeState(api, st.vis || [], st.s || st.v || null);
+  nodeStateSim(api, st);
+  /* l'arête utilisée par l'étape s'allume (descend, enfile, empile, skip…) */
+  api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
+  if(st.from && st.v){
+    const p = api.edges[st.from + ">" + st.v] || api.edges[[st.from, st.v].sort().join("")];
+    if(p) p.classList.add("hl");
+  }
   ui.narr.innerHTML = `<span class="ic">${ICONES[st.t]||"•"}</span><span>${st.note}</span>`;
   if(ui.stepn) ui.stepn.textContent = `étape ${i+1} / ${steps.length}`;
   /* ligne du pseudo-code en cours d'exécution */
@@ -852,56 +869,9 @@ function paintStep(api, ui, steps, i, kind, prev){
   }
 }
 
-function makePlayer(api, steps, kind, ui, opts={}){
-  let i = -1, timer = null, playing = false;
-  const base = { 1:1050, 2:1000, 3:1000 };
-  let delay = base[kind];
-  function stop(){ playing = false; clearTimeout(timer); timer = null; ui.btnPlay.textContent = "▶"; (opts.onStop||(()=>{}))(); }
-  function paint(){
-    paintStep(api, ui, steps, i, kind, i > 0 ? steps[i-1] : null);
-  }
-  function schedule(d){ clearTimeout(timer); timer = setTimeout(() => { if(playing) step(); }, d); }
-  function step(){
-    if(i >= steps.length-1){ stop(); toast("🏁 Parcours terminé."); return; }
-    i++; paint();
-    if(playing){
-      const st = steps[i];
-      const rapide = st.t==="skip" || st.t==="retour" || st.t==="depileVu" || st.t==="init";
-      schedule(rapide ? delay*0.35 : delay);
-    }
-  }
-  function play(){
-    if(playing){ stop(); return; }
-    if(i >= steps.length-1){
-      /* relance propre sans couper les rappels onPlay/onStop */
-      i = -1;
-      nodeState(api, [], null);
-      api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
-    }
-    playing = true; ui.btnPlay.textContent = "⏸"; (opts.onPlay||(()=>{}))();
-    step();
-  }
-  function reset(){ stop(); i = -1;
-    nodeState(api, [], null);
-    api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
-    ui.narr.textContent = "Appuie sur ▶ ou ⏭ : chaque étape surligne la ligne de code exécutée et montre la pile ou la file.";
-    ui.stepn.textContent = ""; ui.struct.innerHTML = ""; ui.out.innerHTML = "";
-    if(ui.visrow) ui.visrow.innerHTML = "";
-    if(ui.vars) ui.vars.innerHTML = "";
-    if(ui.codep) $$(".cl", ui.codep).forEach(l => l.classList.remove("cur"));
-  }
-  ui.btnPlay.addEventListener("click", play);
-  ui.btnStep.addEventListener("click", () => { stop(); step(); });
-  ui.btnReset.addEventListener("click", reset);
-  ui.speedSel.addEventListener("change", () => {
-    delay = base[kind] / ({ "1":1, "2":0.55, "3":2 }[ui.speedSel.value] || 1);
-  });
-  reset();
-  return { step, play, reset, stop };
-}
 
 /* ---------------- widget : question de parcours (ordre + animation) ---------------- */
-function mountParcours(cfg, shell){
+function mountParcours(cfg, idx, shell){
   const qid = cfg.key;
   if(!S.rep[qid]) S.rep[qid] = { order: [] };
   const q = shell || document.getElementById("q-"+qid);
@@ -912,70 +882,34 @@ function mountParcours(cfg, shell){
   const expected = sortieDe(steps);
   const gw = html(`<div class="gwrap"></div>`);
   const api = drawGraph(SPECS[cfg.graph], { clickNode: (id) => {
-    if(playing) return;
     if(S.rep[qid].order.length >= 12) return;
     S.rep[qid].order.push(id);
     refreshOrder(); save();
   }});
   gw.appendChild(api.svg);
   left.appendChild(gw);
-  left.appendChild(html(`<p class="gcap">Clique les sommets dans l’ordre d’affichage (⏭ pour voir la correction animée).</p>`));
+  left.appendChild(html(`<p class="gcap">Clique les sommets dans l'ordre d'affichage — ou ouvre le 🔬 simulateur en haut de la partie B.</p>`));
   const order = html(`<div class="order"></div>`);
   right.appendChild(order);
   const acts = html(`<div class="acts">
       <button class="ghost" data-a="undo">↩ Annuler</button>
       <button class="ghost" data-a="clear">🗑 Effacer</button>
       <button class="btn" data-a="check">Vérifier</button>
-      <button class="sec2" data-a="anim">▶ Animation</button>
+      <button class="sec2" data-a="anim">🔬 Simulateur</button>
     </div>`);
   right.appendChild(acts);
-  right.appendChild(html(`<p class="pw-note">Réponse attendue : l’ordre d’affichage des sommets (${expected.length} sommets).</p>`));
-  const player = html(`<div class="player" hidden>
-      <div class="pgrid">
-        <div class="codep" aria-label="pseudo-code de l'algorithme">${PSEUDO[cfg.kind].map(([l,txt]) => `<div class="cl" data-l="${l}"><span class="cnum">${l.slice(1)}</span><code>${esc(txt)}</code></div>`).join("")}</div>
-        <div class="pright">
-          <div class="narr"></div>
-          <div class="vars"></div>
-          <div class="struct"></div>
-          <div class="zrow">
-            <div class="zone"><b class="zl">🔊 Affichés — le résultat</b><div class="pout" data-out></div></div>
-            <div class="zone"><b class="zl">🏷️ Visités / découverts</b><div class="pout" data-vis></div></div>
-          </div>
-          <div class="ctr">
-            <button class="sec2" data-p="reset">⏮</button>
-            <button class="btn" data-p="play">▶</button>
-            <button class="sec2" data-p="step">⏭</button>
-            <select aria-label="vitesse"><option value="1">normale</option><option value="2">lente</option><option value="3">rapide</option></select>
-            <span class="stepn"></span>
-          </div>
-        </div>
-      </div>
-    </div>`);
-  right.appendChild(player);
-  const ui = {
-    narr: $(".narr", player), struct: $(".struct", player), out: $("[data-out]", player),
-    visrow: $("[data-vis]", player), vars: $(".vars", player), codep: $(".codep", player),
-    stepn: $(".stepn", player), btnPlay: $('[data-p="play"]', player),
-    btnStep: $('[data-p="step"]', player), btnReset: $('[data-p="reset"]', player),
-    speedSel: $("select", player),
-  };
-  let pl = null, playing = false;
+  right.appendChild(html(`<p class="pw-note">Réponse attendue : l'ordre d'affichage des sommets (${expected.length} sommets).</p>`));
   function refreshOrder(){
     order.innerHTML = "";
     S.rep[qid].order.forEach((s, k) => order.appendChild(html(`<span class="chip idx acc"><i>${k+1}</i>${s}</span>`)));
     nodeState(api, S.rep[qid].order, null);
   }
-  function anim(){
-    if(!pl){ pl = makePlayer(api, steps, cfg.kind, ui, { onPlay: () => playing = true, onStop: () => playing = false }); }
-    player.hidden = false;
-    pl.reset(); pl.play();
-  }
   $('[data-a="undo"]', acts).addEventListener("click", () => { S.rep[qid].order.pop(); refreshOrder(); save(); });
   $('[data-a="clear"]', acts).addEventListener("click", () => { S.rep[qid].order = []; refreshOrder(); save(); });
   $('[data-a="check"]', acts).addEventListener("click", () => gradeAndPaint(qid));
-  $('[data-a="anim"]', acts).addEventListener("click", anim);
+  $('[data-a="anim"]', acts).addEventListener("click", () => openSim(idx, true, true));
   PAINTERS[qid] = (res) => {
-    if(res.klass === "ok" && res.via !== "all"){ setTimeout(anim, 500); }   /* récompense : la bonne réponse s'anime */
+    if(res.klass === "ok" && res.via !== "all"){ setTimeout(() => openSim(idx, false, true), 600); }   /* récompense */
     else if(res.klass !== "ok" && res.info && res.info.exp){
       const ord = $(".order", q);
       ord.querySelectorAll(".chip").forEach((c,k) => {
@@ -985,6 +919,140 @@ function mountParcours(cfg, shell){
     }
   };
   refreshOrder();
+}
+
+/* ---------------- simulateur : sélecteur des 6 parcours ---------------- */
+let SIMREF = null;
+const openSim = (idx, scroll, autoplay) => { if(SIMREF) SIMREF.open(idx, scroll, autoplay); };
+
+function mountSimulateur(holder){
+  const KINDLIB = {1:"DFS récursif", 2:"BFS (File)", 3:"DFS itératif (Pile)"};
+  const STEPS = PARCOURS_CFG.map(c => traceParcours(c.kind, ADJ[c.graph], c.depart));
+  const sec = html(`<div class="sim">
+      <h3>🔬 Simulateur — les 6 parcours, pas à pas</h3>
+      <p class="mu">Choisis un parcours puis avance : le graphe s'allume (rouge <b>en cours</b>, vert <b>affiché</b>, jaune <b>dans la structure</b>), la pile verticale ou la file horizontale se remplit, la ligne de code exécutée est surlignée et le résultat se construit sommet par sommet.</p>
+      <div class="simbar">
+        <label>Choisir le parcours :
+          <select id="simSel">${PARCOURS_CFG.map((c,i)=>`<option value="${i}">${i+1}. ${c.label} — ${KINDLIB[c.kind]}</option>`).join("")}</select>
+        </label>
+        <button class="sec2" data-s="prev" disabled title="étape précédente">⏮ Précédent</button>
+        <button class="btn" data-s="next">Suivant ⏭</button>
+        <button class="sec2" data-s="play">▶ Lancer</button>
+        <button class="ghost" data-s="reset">🔄 Réinitialiser</button>
+        <select data-s="speed" aria-label="vitesse"><option value="1">normale</option><option value="2">lente</option><option value="3">rapide</option></select>
+        <span class="stepn"></span>
+      </div>
+      <div class="simgrid">
+        <div class="sim-l">
+          <div class="sim-graphs"></div>
+          <div class="legend"><span class="lg"><i class="lgdot"></i>Non visité</span><span class="lg"><i class="lgdot cur"></i>En cours</span><span class="lg"><i class="lgdot ok"></i>Affiché</span><span class="lg"><i class="lgdot pend"></i>Dans la structure</span></div>
+          <div class="codep" aria-label="pseudo-code de l'algorithme"></div>
+          <div class="tl" aria-label="frise des étapes"></div>
+        </div>
+        <div class="sim-r">
+          <div class="zone"><b class="zl">💡 Explication pédagogique</b><div class="narr"></div><div class="vars"></div></div>
+          <div class="struct"></div>
+          <div class="zrow">
+            <div class="zone"><b class="zl">🔊 Affichés — le résultat</b><div class="pout" data-out></div></div>
+            <div class="zone"><b class="zl">🏷️ Visités / découverts</b><div class="pout" data-vis></div></div>
+          </div>
+          <details class="ttable"><summary>📋 Tableau de suivi — toutes les étapes</summary><div class="tbody"></div></details>
+        </div>
+      </div>
+      <div class="simfinal"></div>
+    </div>`);
+  holder.appendChild(sec);
+  /* deux graphes pré-dessinés (G et L) : on montre celui du parcours choisi */
+  const graphs = {};
+  for(const g of ["G","L"]){
+    const wrap = html(`<div class="gwrap" ${g==="L"?"hidden":""}></div>`);
+    const api = drawGraph(SPECS[g], { maxWidth: 560 });
+    wrap.appendChild(api.svg);
+    $(".sim-graphs", sec).appendChild(wrap);
+    graphs[g] = { wrap, api };
+  }
+  const el = {
+    sel: $("#simSel", sec), prev: $('[data-s="prev"]', sec), next: $('[data-s="next"]', sec),
+    play: $('[data-s="play"]', sec), reset: $('[data-s="reset"]', sec),
+    speed: $('[data-s="speed"]', sec), stepn: $(".stepn", sec),
+    codep: $(".codep", sec), tl: $(".tl", sec), narr: $(".narr", sec),
+    vars: $(".vars", sec), struct: $(".struct", sec), out: $("[data-out]", sec),
+    visrow: $("[data-vis]", sec), tbody: $(".ttable .tbody", sec), tdetails: $(".ttable", sec),
+    final: $(".simfinal", sec),
+  };
+  let cur = 0, i = -1, timer = null, playing = false;
+  const base = { 1:1050, 2:1000, 3:1000 };
+  const delay = () => base[PARCOURS_CFG[cur].kind] / ({ "1":1, "2":0.55, "3":2 }[el.speed.value] || 1);
+  function stop(){ playing = false; clearTimeout(timer); timer = null; el.play.textContent = "▶ Lancer"; }
+  function rebuild(){
+    const cfg = PARCOURS_CFG[cur], steps = STEPS[cur];
+    for(const g in graphs) graphs[g].wrap.hidden = g !== cfg.graph;
+    el.codep.innerHTML = PSEUDO[cfg.kind].map(([l,txt]) => `<div class="cl" data-l="${l}"><span class="cnum">${l.slice(1)}</span><code>${esc(txt)}</code></div>`).join("");
+    el.tl.innerHTML = steps.map((s,k) => `<button class="tlb" data-k="${k}" title="${esc(s.note)}">${k+1}</button>`).join("");
+    $$(".tlb", el.tl).forEach(bt => bt.addEventListener("click", () => { stop(); goto(+bt.dataset.k); }));
+    const nomStruct = cfg.kind === 2 ? "File après" : cfg.kind === 3 ? "Pile après" : "Appels après";
+    el.tbody.innerHTML = `<table class="fill-table"><thead><tr><th>#</th><th>Action</th><th>${nomStruct}</th><th>Affichés après</th></tr></thead><tbody>
+      ${steps.map((s,k)=>`<tr data-k="${k}"><td>${k+1}</td><td>${ICONES[s.t]||"•"} ${esc(s.note.replace(/^Lignes? [0-9-]+ : /,""))}</td><td class="mono">${(structArray(s)||[]).join(" ")||"—"}</td><td class="mono">${(s.out||[]).join(" ")||"—"}</td></tr>`).join("")}
+    </tbody></table>`;
+    $$("tr[data-k]", el.tbody).forEach(tr => tr.addEventListener("click", () => { stop(); goto(+tr.dataset.k); }));
+    el.final.innerHTML = `<b>🏁 Ordres finaux (corrigé officiel) :</b>
+      <div class="finrow"><span>Récursif — parcours_1(G, b)</span><code>${sortieDe(STEPS[0]).join(" · ")}</code></div>
+      <div class="finrow"><span>File — parcours_2(${cfg.graph==="G"?"G, b":"L, a"})</span><code>${(cfg.graph==="G" ? sortieDe(STEPS[2]) : sortieDe(STEPS[4])).join(" · ")}</code></div>
+      <div class="finrow"><span>Pile — parcours_3(${cfg.graph==="G"?"G, b":"L, d"})</span><code>${(cfg.graph==="G" ? sortieDe(STEPS[3]) : sortieDe(STEPS[5])).join(" · ")}</code></div>
+      <p class="mu">Compare : le récursif descend à fond, la pile ressort les voisins inversés, la file explore couche par couche — trois ordres différents pour le même graphe.</p>`;
+  }
+  function paint(){
+    const steps = STEPS[cur];
+    if(i < 0) return;
+    paintStep(graphs[PARCOURS_CFG[cur].graph].api, el, steps, i, PARCOURS_CFG[cur].kind, i > 0 ? steps[i-1] : null);
+    el.stepn.textContent = `Étape ${i+1} / ${steps.length} — ${PARCOURS_CFG[cur].label}`;
+    el.prev.disabled = i <= 0;
+    $$(".tlb", el.tl).forEach(bt => bt.classList.toggle("cur", +bt.dataset.k === i));
+    $$("tr[data-k]", el.tbody).forEach(tr => tr.classList.toggle("cur", +tr.dataset.k === i));
+  }
+  function goto(k){ i = k; paint(); }
+  function step(){
+    const steps = STEPS[cur];
+    if(i >= steps.length-1){ stop(); return; }
+    i++; paint();
+    if(playing){
+      const st = steps[i];
+      const rapide = st.t==="skip" || st.t==="retour" || st.t==="depileVu" || st.t==="init";
+      clearTimeout(timer); timer = setTimeout(() => { if(playing) step(); }, rapide ? delay()*0.35 : delay());
+    }
+  }
+  function play(){
+    if(playing){ stop(); return; }
+    if(i >= STEPS[cur].length-1) i = -1;
+    playing = true; el.play.textContent = "⏸ Pause";
+    step();
+  }
+  function reset(){
+    stop(); i = -1;
+    const api = graphs[PARCOURS_CFG[cur].graph].api;
+    nodeState(api, [], null);
+    api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
+    el.narr.textContent = "Avance avec « Suivant ⏭ » ou lance l'animation : chaque étape surligne la ligne de code exécutée.";
+    el.out.innerHTML = ""; el.visrow.innerHTML = ""; el.vars.innerHTML = "";
+    el.struct.innerHTML = ""; el.stepn.textContent = ""; el.prev.disabled = true;
+    $$(".tlb", el.tl).forEach(bt => bt.classList.remove("cur"));
+    $$("tr[data-k]", el.tbody).forEach(tr => tr.classList.remove("cur"));
+    $$(".cl", el.codep).forEach(l => l.classList.remove("cur"));
+  }
+  function open(idx, scroll, autoplay){
+    cur = idx; el.sel.value = String(idx);
+    rebuild(); reset();
+    if(scroll) sec.scrollIntoView({ behavior:"smooth", block:"start" });
+    if(autoplay) play();
+  }
+  el.sel.addEventListener("change", () => open(+el.sel.value, false, false));
+  el.prev.addEventListener("click", () => { stop(); if(i > 0){ i--; paint(); } });
+  el.next.addEventListener("click", () => { stop(); step(); });
+  el.play.addEventListener("click", play);
+  el.reset.addEventListener("click", reset);
+  el.speed.addEventListener("change", () => { if(playing){ clearTimeout(timer); timer = setTimeout(() => { if(playing) step(); }, delay()); } });
+  rebuild(); reset();
+  return { open };
 }
 
 /* ---------------- comparateur : récursif ↔ boucle avec pile ---------------- */
@@ -1543,13 +1611,16 @@ function buildExo1(){
                 si v n’est pas dans visités : empiler(p, v)</pre>
     <p class="mu">La boucle « pour v dans voisins(s) » parcourt les voisins dans l’ordre alphabétique.</p>
   </div></details>`));
-  for(const cfg of PARCOURS_CFG){
+  const simHolder = html(`<div></div>`);
+  b.appendChild(simHolder);
+  SIMREF = mountSimulateur(simHolder);
+  PARCOURS_CFG.forEach((cfg, idx) => {
     const sh = qShell(cfg.key, "•", `<code class="mono"><b>${cfg.label}</b></code> — dans quel ordre s’affichent les sommets&nbsp;?`,"⅓ pt");
     $(".q-b", sh).appendChild(html(`<div class="pw-holder pw"></div>`));
     $(".q-b", sh).appendChild(corr(CORR_P[cfg.key]));
     b.appendChild(sh);
-    mountParcours(cfg, sh);
-  }
+    mountParcours(cfg, idx, sh);
+  });
   const cmpHolder = html(`<div></div>`);
   b.appendChild(cmpHolder);
   mountCompare(cmpHolder);

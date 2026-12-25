@@ -224,12 +224,14 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .nd.dim circle{stroke:var(--line);fill:var(--soft)}
 .nd.dim text{fill:var(--mu)}
 .nd.sel circle{stroke:var(--ac2);stroke-width:4;fill:var(--acsoft)}
-.nd.vis circle{fill:color-mix(in srgb,var(--ac) 22%,var(--card))}
+.nd.vis circle{fill:color-mix(in srgb,var(--ok) 30%,var(--card));stroke:var(--ok)}
 .nd.vis text{fill:var(--ink)}
-.nd.cur circle{stroke:var(--ac2);fill:color-mix(in srgb,var(--ac2) 30%,var(--card))}
+.nd.pend circle{fill:color-mix(in srgb,var(--warn) 38%,var(--card));stroke:var(--warn)}
+.nd.pend text{fill:var(--ink)}
+.nd.cur circle{stroke:var(--bad);fill:var(--bad)}
 .nd.cur text{fill:#fff}
 .halo{fill:none;stroke:var(--ac2);stroke-width:3.5;opacity:0}
-.nd.cur .halo{opacity:.95;animation:halo .9s ease infinite}
+.nd.cur .halo{opacity:.95;animation:halo .9s ease infinite;stroke:var(--bad)}
 @keyframes halo{0%{opacity:.95;stroke-width:3;r:20}100%{opacity:0;stroke-width:1;r:36}}
 .e{fill:none;stroke:#a3b0d6;stroke-width:2;transition:stroke .3s,stroke-width .3s}
 .e.hl{stroke:var(--ac2);stroke-width:4;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ac2) 45%,transparent))}
@@ -305,6 +307,38 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .cmp-note{min-height:22px;font-size:.88rem;font-weight:700;color:var(--warn);margin-top:8px}
 .synth{margin-top:10px;border:1px solid var(--okline);background:var(--okbg);border-radius:12px;padding:10px 14px;animation:chipIn .4s ease both}
 .synth .fill-table{background:var(--card)}
+
+/* ---- simulateur de parcours (sélecteur) ---- */
+.sim{border:2px solid var(--ac);border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:16px 18px;margin:26px 0 8px}
+.sim h3{margin:0 0 4px;font-size:1.08rem;color:var(--ac)}
+.simbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
+.simbar label{font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.simbar select{font-weight:700;max-width:340px}
+.simgrid{display:grid;grid-template-columns:minmax(300px,520px) 1fr;gap:14px;align-items:start;margin-top:10px}
+@media(max-width:900px){.simgrid{grid-template-columns:1fr}}
+.sim-l{min-width:0}
+.sim-graphs .gwrap[hidden]{display:none}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;font-weight:700;color:var(--mu);margin:4px 2px 8px}
+.lg{display:inline-flex;gap:5px;align-items:center}
+.lgdot{width:13px;height:13px;border-radius:999px;display:inline-block;border:2px solid var(--line);background:var(--card)}
+.lgdot.cur{background:var(--bad);border-color:var(--bad)}
+.lgdot.ok{background:color-mix(in srgb,var(--ok) 30%,var(--card));border-color:var(--ok)}
+.lgdot.pend{background:color-mix(in srgb,var(--warn) 38%,var(--card));border-color:var(--warn)}
+.tl{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+.tlb{width:30px;height:30px;border-radius:8px;padding:0;font-weight:800;font-size:.8rem;background:var(--soft);border:1px solid var(--line);color:var(--mu)}
+.tlb.cur{background:var(--ac);border-color:var(--ac);color:#fff}
+.sim-r{display:flex;flex-direction:column;gap:10px;min-width:0}
+.sim-r .zone{min-height:64px}
+.sim-r .narr{font-size:.95rem}
+.ttable{border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.ttable summary{cursor:pointer;padding:9px 12px;font-weight:800;color:var(--ac);list-style:none}
+.ttable .tbody{padding:2px 12px 12px;max-height:320px;overflow:auto}
+.ttable tr{cursor:pointer}
+.ttable tr.cur{background:var(--acsoft)}
+.simfinal{margin-top:12px;border:1px solid var(--okline);background:var(--okbg);border-radius:12px;padding:10px 14px;font-size:.92rem}
+.finrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.finrow span{font-weight:700;font-size:.85rem;min-width:200px;color:var(--mu)}
+.finrow code{font-weight:800;color:var(--ink)}
 
 /* ---------- ordre HTTPS / cartes ---------- */
 .cards{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
