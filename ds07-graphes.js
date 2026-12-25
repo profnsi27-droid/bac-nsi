@@ -14,7 +14,7 @@
 const ADJ = {
   G: { a:["b","c","e"], b:["d","e","f"], c:["d"], d:["e"], e:["a"], f:["e"] },
   /* Graphe L — constellation du Lupus (non orienté). */
-  L: { a:["z"], b:["d"], d:["b","g"], e:["g","z"], f:["k","n"],
+  L: { a:["z"], b:["d"], d:["b","g"], e:["g","n","z"], f:["k","n"],
        g:["d","e","n"], k:["f","n"], n:["e","f","g","k","z"], z:["a","e","n"] },
 };
 /* Tableau des successeurs de la question A.3 (graphe orienté). */
@@ -434,12 +434,80 @@ function corriger(qid, rep){
 }
 const NB_QUESTIONS = Object.keys(PTS).length;
 
+/* ---------- graphe personnalisé (option 7 du simulateur) ----------
+   Modèle éditable : sommets positionnés + arêtes (avec coudes q) +
+   orientation + sommet de départ ; l'adjacence est dérivée du modèle
+   (miroir automatique si non orienté) et les voisins restent triés
+   alphabétiquement, comme la convention du corrigé. */
+function cgEdgeKey(e, oriented){ return oriented ? e.a+">"+e.b : [e.a,e.b].sort().join(""); }
+function cgModelFrom(nodes, edges, oriented, depart){
+  return {
+    nodes: nodes.map(n => ({ id:n.id, x:n.x, y:n.y })),
+    edges: edges.map(e => e.q ? { a:e.a, b:e.b, q:[...e.q] } : { a:e.a, b:e.b }),
+    oriented: !!oriented,
+    depart: depart || (nodes[0] && nodes[0].id) || null,
+  };
+}
+function cgAdj(model){
+  const adj = {};
+  for(const n of model.nodes) adj[n.id] = [];
+  for(const e of model.edges){
+    if(adj[e.a] && !adj[e.a].includes(e.b)) adj[e.a].push(e.b);
+    if(!model.oriented && adj[e.b] && !adj[e.b].includes(e.a)) adj[e.b].push(e.a);
+  }
+  for(const k in adj) adj[k].sort();
+  return adj;
+}
+const CG_ALPHABET = "abcdefghijklmnopqrstuvwxyz";
+function cgNextName(model){
+  const pris = new Set(model.nodes.map(n => n.id));
+  for(const c of CG_ALPHABET) if(!pris.has(c)) return c;
+  for(let i=1;i<=99;i++){ const c = "w"+i; if(!pris.has(c)) return c; }
+  return null;
+}
+function cgModelFromSpec(name){
+  const sp = SPECS[name];   /* SPECS est déclaré plus bas (même portée) */
+  return cgModelFrom(sp.nodes, sp.edges, sp.oriented, sp.nodes[0] && sp.nodes[0].id);
+}
+/* ---------------- spécifications des graphes ---------------- */
+const SPECS = {
+  G: { oriented:true, w:470, h:340, vb:"0 -34 470 374", r:17,
+    nodes:[ {id:"a",x:48,y:165},{id:"c",x:150,y:60},{id:"d",x:305,y:70},{id:"b",x:75,y:262},{id:"f",x:205,y:258},{id:"e",x:378,y:225} ],
+    edges:[
+      {a:"a",b:"c",q:[98,88]}, {a:"a",b:"e",q:[205,180]},
+      {a:"a",b:"b"}, {a:"c",b:"d"}, {a:"b",b:"f"},
+      {a:"b",b:"d",q:[185,130]}, {a:"b",b:"e",q:[148,338]},
+      {a:"d",b:"e"}, {a:"f",b:"e"}, {a:"e",b:"a",q:[455,110]},
+    ] },
+  L: { oriented:false, w:360, h:330, r:17,
+    nodes:[ {id:"k",x:72,y:45},{id:"f",x:222,y:62},{id:"n",x:30,y:135},{id:"g",x:118,y:165},
+            {id:"d",x:190,y:135},{id:"b",x:262,y:190},{id:"e",x:140,y:210},{id:"z",x:132,y:292},{id:"a",x:232,y:278} ],
+    edges:[ {a:"k",b:"f"},{a:"k",b:"n"},{a:"f",b:"n"},{a:"n",b:"g"},{a:"n",b:"z"},
+            {a:"g",b:"d"},{a:"g",b:"e"},{a:"d",b:"b"},{a:"e",b:"z"},{a:"z",b:"a"},
+            {a:"n",b:"e",q:[58,222]} ] },
+  R: { oriented:false, w:520, h:330, r:16, weighted:true,
+    nodes:[ {id:"A",x:48,y:145},{id:"D",x:68,y:262},{id:"B",x:162,y:42},{id:"C",x:150,y:210},
+            {id:"E",x:268,y:128},{id:"F",x:252,y:255},{id:"G",x:372,y:55},{id:"H",x:472,y:155},{id:"I",x:438,y:268} ],
+    edges:[
+      {a:"A",b:"B",w:180,q:[128,82]}, {a:"A",b:"C",w:140,q:[88,188]}, {a:"A",b:"D",w:110},
+      {a:"B",b:"C",w:80,q:[172,130]}, {a:"B",b:"E",w:160,q:[226,72]}, {a:"B",b:"F",w:210,q:[238,150]},
+      {a:"C",b:"E",w:230,q:[222,178]}, {a:"D",b:"F",w:300,q:[180,285]}, {a:"E",b:"F",w:220,q:[268,196]},
+      {a:"E",b:"G",w:240,q:[330,80]}, {a:"E",b:"H",w:220,q:[382,150]}, {a:"F",b:"G",w:200,q:[318,165]},
+      {a:"G",b:"H",w:180,q:[432,95]}, {a:"G",b:"I",w:100,q:[415,180]}, {a:"H",b:"I",w:140,q:[466,222]},
+    ] },
+  E2: { oriented:false, w:290, h:300, r:15,
+    nodes:[ {id:"a",x:58,y:150},{id:"b",x:148,y:42},{id:"c",x:238,y:128},{id:"d",x:196,y:246},{id:"e",x:92,y:248} ],
+    edges: [] },
+};
+
+
 /* Export des parties pures pour les tests hors navigateur. */
 if(typeof document === "undefined"){
   globalThis.DS7 = { ADJ, ADJ3, RESEAU, MAT_G, MAT_Q3, EDGES_Q2, EXPECT, PARCOURS_CFG,
     traceP1, traceP2, traceP3, traceParcours, sortieDe,
     longueurChemin, tousChemins, cheminsTries,
     normTxt, trouveMot, groupesScore, groupesCode, codeNorm, parseNum, parseLettres,
+    cgEdgeKey, cgModelFrom, cgAdj, cgNextName, cgModelFromSpec,
     PTS, corriger, NB_QUESTIONS };
 }
 
@@ -469,36 +537,6 @@ function load(){
   try{ const d = JSON.parse(localStorage.getItem(CLE) || "null");
        if(d && typeof d === "object"){ S.rep = d.rep || {}; S.score = d.score || {}; } }catch(e){}
 }
-
-/* ---------------- spécifications des graphes ---------------- */
-const SPECS = {
-  G: { oriented:true, w:470, h:340, vb:"0 -34 470 374", r:17,
-    nodes:[ {id:"a",x:48,y:165},{id:"c",x:150,y:60},{id:"d",x:305,y:70},{id:"b",x:75,y:262},{id:"f",x:205,y:258},{id:"e",x:378,y:225} ],
-    edges:[
-      {a:"a",b:"c",q:[98,88]}, {a:"a",b:"d",q:[172,-16]}, {a:"a",b:"e",q:[205,180]},
-      {a:"a",b:"b"}, {a:"c",b:"d"}, {a:"b",b:"f"},
-      {a:"b",b:"d",q:[185,130]}, {a:"b",b:"e",q:[148,338]},
-      {a:"d",b:"e"}, {a:"f",b:"e"}, {a:"e",b:"a",q:[455,110]},
-    ] },
-  L: { oriented:false, w:360, h:330, r:17,
-    nodes:[ {id:"k",x:72,y:45},{id:"f",x:222,y:62},{id:"n",x:30,y:135},{id:"g",x:118,y:165},
-            {id:"d",x:190,y:135},{id:"b",x:262,y:190},{id:"e",x:140,y:210},{id:"z",x:132,y:292},{id:"a",x:232,y:278} ],
-    edges:[ {a:"k",b:"f"},{a:"k",b:"n"},{a:"f",b:"n"},{a:"n",b:"g"},{a:"n",b:"z"},
-            {a:"g",b:"d"},{a:"g",b:"e"},{a:"d",b:"b"},{a:"e",b:"z"},{a:"z",b:"a"} ] },
-  R: { oriented:false, w:520, h:330, r:16, weighted:true,
-    nodes:[ {id:"A",x:48,y:145},{id:"D",x:68,y:262},{id:"B",x:162,y:42},{id:"C",x:150,y:210},
-            {id:"E",x:268,y:128},{id:"F",x:252,y:255},{id:"G",x:372,y:55},{id:"H",x:472,y:155},{id:"I",x:438,y:268} ],
-    edges:[
-      {a:"A",b:"B",w:180,q:[128,82]}, {a:"A",b:"C",w:140,q:[88,188]}, {a:"A",b:"D",w:110},
-      {a:"B",b:"C",w:80,q:[172,130]}, {a:"B",b:"E",w:160,q:[226,72]}, {a:"B",b:"F",w:210,q:[238,150]},
-      {a:"C",b:"E",w:230,q:[222,178]}, {a:"D",b:"F",w:300,q:[180,285]}, {a:"E",b:"F",w:220,q:[268,196]},
-      {a:"E",b:"G",w:240,q:[330,80]}, {a:"E",b:"H",w:220,q:[382,150]}, {a:"F",b:"G",w:200,q:[318,165]},
-      {a:"G",b:"H",w:180,q:[432,95]}, {a:"G",b:"I",w:100,q:[415,180]}, {a:"H",b:"I",w:140,q:[466,222]},
-    ] },
-  E2: { oriented:false, w:290, h:300, r:15,
-    nodes:[ {id:"a",x:58,y:150},{id:"b",x:148,y:42},{id:"c",x:238,y:128},{id:"d",x:196,y:246},{id:"e",x:92,y:248} ],
-    edges: [] },
-};
 
 /* ---------------- rendu SVG d'un graphe ---------------- */
 function bez(p0,q,p1,t){
@@ -921,19 +959,51 @@ function mountParcours(cfg, idx, shell){
   refreshOrder();
 }
 
-/* ---------------- simulateur : sélecteur des 6 parcours ---------------- */
+/* ---------------- graphe personnalisé (« Mon graphe », option 7) ---------------- */
+const CG = { model: null, kind: 1 };
+const CG_CLE = "bacnsi_ds7_cg_v1";
+function cgSave(){ try{ localStorage.setItem(CG_CLE, JSON.stringify({ model: CG.model, kind: CG.kind })); }catch(e){} }
+function cgLoad(){
+  try{
+    const d = JSON.parse(localStorage.getItem(CG_CLE) || "null");
+    if(d && d.model && Array.isArray(d.model.nodes) && Array.isArray(d.model.edges)){
+      const ids = new Set(d.model.nodes.map(n => n.id));
+      d.model.edges = d.model.edges.filter(e => e && ids.has(e.a) && ids.has(e.b));
+      CG.model = d.model; CG.kind = [1,2,3].includes(d.kind) ? d.kind : 1;
+    }
+  }catch(e){}
+}
+
+/* ---------------- simulateur : sélecteur des parcours + éditeur ---------------- */
 let SIMREF = null;
 const openSim = (idx, scroll, autoplay) => { if(SIMREF) SIMREF.open(idx, scroll, autoplay); };
 
 function mountSimulateur(holder){
   const KINDLIB = {1:"DFS récursif", 2:"BFS (File)", 3:"DFS itératif (Pile)"};
+  const NFIX = PARCOURS_CFG.length;                      /* les 6 parcours officiels */
+  const isCG   = (idx) => idx >= NFIX;
+  const kindOf = (idx) => isCG(idx) ? CG.kind : PARCOURS_CFG[idx].kind;
+  const labelOf = (idx) => isCG(idx)
+    ? `Mon graphe (${CG.model.nodes.length} sommets) — ${KINDLIB[CG.kind]}`
+    : PARCOURS_CFG[idx].label;
+  /* graphe personnalisé : restauration de la dernière édition, sinon copie du sujet G */
+  cgLoad();
+  if(!CG.model) CG.model = cgModelFromSpec("G");
+  const RCG = 16;
+  let specCG = null, apiCG = null, selNode = null, delMode = false, justDragged = false;
   const STEPS = PARCOURS_CFG.map(c => traceParcours(c.kind, ADJ[c.graph], c.depart));
+  const stepsFor = (idx) => {
+    if(!isCG(idx)) return STEPS[idx];
+    const d = CG.model.depart;
+    if(!d || !cgAdj(CG.model)[d]) return [];
+    return traceParcours(CG.kind, cgAdj(CG.model), d);
+  };
   const sec = html(`<div class="sim">
-      <h3>🔬 Simulateur — les 6 parcours, pas à pas</h3>
-      <p class="mu">Choisis un parcours puis avance : le graphe s'allume (rouge <b>en cours</b>, vert <b>affiché</b>, jaune <b>dans la structure</b>), la pile verticale ou la file horizontale se remplit, la ligne de code exécutée est surlignée et le résultat se construit sommet par sommet.</p>
+      <h3>🔬 Simulateur — les 6 parcours… et ton graphe, pas à pas</h3>
+      <p class="mu">Choisis un parcours puis avance : le graphe s'allume (rouge <b>en cours</b>, vert <b>affiché</b>, jaune <b>dans la structure</b>), la pile verticale ou la file horizontale se remplit, la ligne de code exécutée est surlignée et le résultat se construit sommet par sommet. <b>Option ${NFIX+1} — « Mon graphe »</b> : dessine le tien, choisis le départ et l'algorithme (🌊 largeur / 🪜 profondeur récursif / 🗂️ profondeur pile).</p>
       <div class="simbar">
         <label>Choisir le parcours :
-          <select id="simSel">${PARCOURS_CFG.map((c,i)=>`<option value="${i}">${i+1}. ${c.label} — ${KINDLIB[c.kind]}</option>`).join("")}</select>
+          <select id="simSel"></select>
         </label>
         <button class="sec2" data-s="prev" disabled title="étape précédente">⏮ Précédent</button>
         <button class="btn" data-s="next">Suivant ⏭</button>
@@ -945,6 +1015,21 @@ function mountSimulateur(holder){
       <div class="simgrid">
         <div class="sim-l">
           <div class="sim-graphs"></div>
+          <div class="edbar" hidden>
+            <span class="edhint">✏️ <b>clic sur le fond</b> = nouveau sommet · <b>clic sur un sommet puis un autre</b> = créer/retirer l'arête · <b>glisser</b> un sommet = le déplacer · clic sur une arête ou une étiquette = la supprimer</span>
+            <button class="ghost" data-e="del">🗑 Supprimer les sommets : OFF</button>
+            <label class="edorient"><input type="checkbox" data-e="orient"> arêtes orientées</label>
+            <label>Départ : <select data-e="depart"></select></label>
+            <span class="edkind">
+              <button class="sec2" data-k="2" title="parcours en largeur, avec une file">🌊 Largeur (file)</button>
+              <button class="sec2" data-k="1" title="parcours en profondeur, récursif">🪜 Profondeur — récursif</button>
+              <button class="sec2" data-k="3" title="parcours en profondeur, avec une pile">🗂️ Profondeur — pile</button>
+            </span>
+            <button class="ghost" data-e="gG" title="recharger le graphe orienté G du sujet">↺ G du sujet</button>
+            <button class="ghost" data-e="gL" title="recharger le graphe non orienté L du sujet">↺ L du sujet</button>
+            <button class="ghost" data-e="wipe">🧹 Tout effacer</button>
+          </div>
+          <div class="edchips" hidden></div>
           <div class="legend"><span class="lg"><i class="lgdot"></i>Non visité</span><span class="lg"><i class="lgdot cur"></i>En cours</span><span class="lg"><i class="lgdot ok"></i>Affiché</span><span class="lg"><i class="lgdot pend"></i>Dans la structure</span></div>
           <div class="codep" aria-label="pseudo-code de l'algorithme"></div>
           <div class="tl" aria-label="frise des étapes"></div>
@@ -962,7 +1047,7 @@ function mountSimulateur(holder){
       <div class="simfinal"></div>
     </div>`);
   holder.appendChild(sec);
-  /* deux graphes pré-dessinés (G et L) : on montre celui du parcours choisi */
+  /* graphes pré-dessinés (G et L) + toile du graphe personnalisé */
   const graphs = {};
   for(const g of ["G","L"]){
     const wrap = html(`<div class="gwrap" ${g==="L"?"hidden":""}></div>`);
@@ -971,6 +1056,8 @@ function mountSimulateur(holder){
     $(".sim-graphs", sec).appendChild(wrap);
     graphs[g] = { wrap, api };
   }
+  const cgWrap = html(`<div class="gwrap" hidden></div>`);
+  $(".sim-graphs", sec).appendChild(cgWrap);
   const el = {
     sel: $("#simSel", sec), prev: $('[data-s="prev"]', sec), next: $('[data-s="next"]', sec),
     play: $('[data-s="play"]', sec), reset: $('[data-s="reset"]', sec),
@@ -979,40 +1066,226 @@ function mountSimulateur(holder){
     vars: $(".vars", sec), struct: $(".struct", sec), out: $("[data-out]", sec),
     visrow: $("[data-vis]", sec), tbody: $(".ttable .tbody", sec), tdetails: $(".ttable", sec),
     final: $(".simfinal", sec),
+    ebar: $(".edbar", sec), echips: $(".edchips", sec), edel: $('[data-e="del"]', sec),
+    eorient: $('[data-e="orient"]', sec), edepart: $('[data-e="depart"]', sec),
+    ekinds: $$(".edkind .sec2", sec),
   };
+  /* ---------- édition du graphe personnalisé ---------- */
+  function cgPoint(evt){
+    const rct = apiCG.svg.getBoundingClientRect();
+    const x = Math.round(Math.max(24, Math.min(496, (evt.clientX - rct.left) * (rct.width ? 520 / rct.width : 1))));
+    const y = Math.round(Math.max(24, Math.min(296, (evt.clientY - rct.top) * (rct.height ? 320 / rct.height : 1))));
+    return [x || 24, y || 24];
+  }
+  function paintDepart(){
+    el.edepart.innerHTML = CG.model.nodes.map(n => `<option value="${n.id}" ${n.id===CG.model.depart?"selected":""}>${n.id}</option>`).join("")
+      || `<option value="">—</option>`;
+  }
+  function paintKind(){
+    el.ekinds.forEach(b => b.classList.toggle("on", +b.dataset.k === CG.kind));
+    el.eorient.checked = !!CG.model.oriented;
+  }
+  function paintEdgeChips(){
+    el.echips.innerHTML = "";
+    if(!CG.model.edges.length){
+      el.echips.appendChild(html(`<span class="mu">aucune arête — clique un sommet puis un autre pour en créer une</span>`));
+      return;
+    }
+    for(const e of CG.model.edges){
+      const k = cgEdgeKey(e, CG.model.oriented);
+      const lab = CG.model.oriented ? `${e.a}→${e.b}` : [e.a,e.b].sort().join("·");
+      const c = html(`<span class="chip tog on" title="cliquer pour supprimer cette arête">${lab}</span>`);
+      c.addEventListener("click", () => removeEdgeCG(k));
+      el.echips.appendChild(c);
+    }
+  }
+  function cgRedrawEdges(){
+    const gE = apiCG.svg.querySelector("g");
+    while(gE.firstChild) gE.removeChild(gE.firstChild);
+    const mk = apiCG.svg.querySelector("marker");
+    apiCG.edges = {}; apiCG.edgeKeys = [];
+    for(const e of CG.model.edges){
+      const g = edgeGeom(specCG, e, RCG);
+      const p = svgEl("path", { class:"e", fill:"none",
+        d:`M ${g.s0[0].toFixed(1)} ${g.s0[1].toFixed(1)} Q ${g.q[0].toFixed(1)} ${g.q[1].toFixed(1)} ${g.e1[0].toFixed(1)} ${g.e1[1].toFixed(1)}` });
+      if(CG.model.oriented && mk) p.setAttribute("marker-end", `url(#${mk.id})`);
+      p.addEventListener("click", (evt) => { evt.stopPropagation(); removeEdgeCG(cgEdgeKey(e, CG.model.oriented)); });
+      gE.appendChild(p);
+      const k = cgEdgeKey(e, CG.model.oriented);
+      apiCG.edges[k] = p; apiCG.edgeKeys.push(k);
+    }
+    paintEdgeChips();
+  }
+  function wireDrag(){
+    let drag = null;
+    for(const id in apiCG.nodes){
+      const g = apiCG.nodes[id];
+      g.addEventListener("mousedown", (evt) => {
+        const n = CG.model.nodes.find(x => x.id === id);
+        if(!n) return;
+        drag = { id, n, sx: evt.clientX, sy: evt.clientY, ox: n.x, oy: n.y, moved: false };
+        evt.preventDefault();
+      });
+    }
+    apiCG.svg.addEventListener("mousemove", (evt) => {
+      if(!drag) return;
+      const dx = evt.clientX - drag.sx, dy = evt.clientY - drag.sy;
+      if(Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if(!drag.moved) return;
+      drag.n.x = Math.max(24, Math.min(496, drag.ox + dx));
+      drag.n.y = Math.max(24, Math.min(296, drag.oy + dy));
+      apiCG.nodes[drag.id].setAttribute("transform", `translate(${drag.n.x},${drag.n.y})`);
+      cgRedrawEdges();
+    });
+    const fin = () => {
+      if(drag && drag.moved){ justDragged = true; cgSave(); setTimeout(() => { justDragged = false; }, 0); }
+      drag = null;
+    };
+    apiCG.svg.addEventListener("mouseup", fin);
+    apiCG.svg.addEventListener("mouseleave", fin);
+  }
+  function removeEdgeCG(key){
+    const avant = CG.model.edges.length;
+    CG.model.edges = CG.model.edges.filter(e => cgEdgeKey(e, CG.model.oriented) !== key);
+    if(CG.model.edges.length !== avant){ changed(); toast("Arête supprimée."); }
+  }
+  function removeNodeCG(id){
+    CG.model.nodes = CG.model.nodes.filter(n => n.id !== id);
+    CG.model.edges = CG.model.edges.filter(e => e.a !== id && e.b !== id);
+    if(CG.model.depart === id) CG.model.depart = CG.model.nodes[0] ? CG.model.nodes[0].id : null;
+    selNode = null; changed(); toast(`Sommet ${id} supprimé avec ses arêtes.`);
+  }
+  function clickNodeCG(id){
+    if(justDragged) return;
+    if(delMode){ removeNodeCG(id); return; }
+    if(selNode === id){ apiCG.nodes[id].classList.remove("sel"); selNode = null; return; }
+    if(selNode){
+      const from = selNode;                      /* capturé avant remise à zéro ! */
+      const k = cgEdgeKey({ a:from, b:id }, CG.model.oriented);
+      const lab = CG.model.oriented ? `${from}→${id}` : [from,id].sort().join("·");
+      const deja = CG.model.edges.some(e => cgEdgeKey(e, CG.model.oriented) === k);
+      apiCG.nodes[from].classList.remove("sel"); selNode = null;
+      if(deja) removeEdgeCG(k);
+      else { CG.model.edges.push({ a:from, b:id }); changed(); toast(`Arête ${lab} créée.`); }
+      return;
+    }
+    selNode = id; apiCG.nodes[id].classList.add("sel");
+  }
+  function renderCG(){
+    cgWrap.innerHTML = "";
+    specCG = { oriented: !!CG.model.oriented, r: RCG, w: 520, h: 320,
+      nodes: CG.model.nodes.map(n => ({ id:n.id, x:n.x, y:n.y })),
+      edges: CG.model.edges.map(e => e.q ? { a:e.a, b:e.b, q:[...e.q] } : { a:e.a, b:e.b }) };
+    apiCG = drawGraph(specCG, { maxWidth: 560, clickNode: (id) => clickNodeCG(id) });
+    cgWrap.appendChild(apiCG.svg);
+    cgRedrawEdges();
+    wireDrag();
+    apiCG.svg.addEventListener("click", (evt) => {
+      if(evt.target.closest(".nd") || evt.target.closest(".e")) return;
+      if(delMode || justDragged) return;
+      const nom = cgNextName(CG.model);
+      if(!nom){ toast("Maximum de sommets atteint !"); return; }
+      const [x,y] = cgPoint(evt);
+      CG.model.nodes.push({ id: nom, x, y });
+      changed();
+      toast(`Sommet ${nom} ajouté — clique-le puis un autre pour les relier.`);
+    });
+    paintDepart(); paintKind();
+  }
+  function changed(){
+    /* aucune arête orpheline (les deux extrémités doivent exister) */
+    CG.model.edges = CG.model.edges.filter(e =>
+      CG.model.nodes.some(n => n.id === e.a) && CG.model.nodes.some(n => n.id === e.b));
+    cgSave(); renderCG(); refreshSel();
+    if(isCG(cur)){ rebuild(); reset(); }
+  }
+  $('[data-e="gG"]', sec).addEventListener("click", () => { CG.model = cgModelFromSpec("G"); changed(); toast("Graphe orienté G du sujet rechargé."); });
+  $('[data-e="gL"]', sec).addEventListener("click", () => { CG.model = cgModelFromSpec("L"); changed(); toast("Graphe non orienté L du sujet rechargé."); });
+  $('[data-e="wipe"]', sec).addEventListener("click", () => {
+    if(confirm("Effacer tout le graphe personnalisé ?")){
+      CG.model = cgModelFrom([], [], false, null); changed();
+      toast("Graphe vide — clique sur le fond pour ajouter des sommets.");
+    }
+  });
+  el.edel.addEventListener("click", () => {
+    delMode = !delMode;
+    el.edel.textContent = `🗑 Supprimer les sommets : ${delMode ? "ON" : "OFF"}`;
+    el.edel.classList.toggle("on", delMode);
+    toast(delMode ? "Mode suppression : clique un sommet pour le retirer (avec ses arêtes)." : "Mode suppression désactivé.");
+  });
+  el.eorient.addEventListener("change", () => {
+    CG.model.oriented = el.eorient.checked; changed();
+    toast(CG.model.oriented ? "Arêtes orientées : chaque arête pointe du 1er sommet (ordre alphabétique) vers le 2ᵉ." : "Arêtes non orientées : parcours des deux côtés.");
+  });
+  el.edepart.addEventListener("change", () => {
+    CG.model.depart = el.edepart.value || null; cgSave();
+    if(isCG(cur)){ rebuild(); reset(); }
+  });
+  el.ekinds.forEach(b => b.addEventListener("click", () => {
+    CG.kind = +b.dataset.k; cgSave(); paintKind(); refreshSel();
+    if(isCG(cur)){ rebuild(); reset(); }
+    toast(`Algorithme : ${KINDLIB[CG.kind]}`);
+  }));
+  /* ---------- lecteur d'étapes (généralisé aux 7 options) ---------- */
   let cur = 0, i = -1, timer = null, playing = false;
   const base = { 1:1050, 2:1000, 3:1000 };
-  const delay = () => base[PARCOURS_CFG[cur].kind] / ({ "1":1, "2":0.55, "3":2 }[el.speed.value] || 1);
+  const delay = () => base[kindOf(cur)] / ({ "1":1, "2":0.55, "3":2 }[el.speed.value] || 1);
+  const apiFor = (idx) => isCG(idx) ? apiCG : graphs[PARCOURS_CFG[idx].graph].api;
+  function refreshSel(){
+    const v = el.sel.value;
+    el.sel.innerHTML = PARCOURS_CFG.map((c,k) => `<option value="${k}">${k+1}. ${c.label} — ${KINDLIB[c.kind]}</option>`).join("")
+      + `<option value="${NFIX}">${NFIX+1}. Mon graphe (${CG.model.nodes.length} sommets) — ${KINDLIB[CG.kind]}</option>`;
+    el.sel.value = v;
+  }
   function stop(){ playing = false; clearTimeout(timer); timer = null; el.play.textContent = "▶ Lancer"; }
-  function rebuild(){
-    const cfg = PARCOURS_CFG[cur], steps = STEPS[cur];
-    for(const g in graphs) graphs[g].wrap.hidden = g !== cfg.graph;
-    el.codep.innerHTML = PSEUDO[cfg.kind].map(([l,txt]) => `<div class="cl" data-l="${l}"><span class="cnum">${l.slice(1)}</span><code>${esc(txt)}</code></div>`).join("");
-    el.tl.innerHTML = steps.map((s,k) => `<button class="tlb" data-k="${k}" title="${esc(s.note)}">${k+1}</button>`).join("");
-    $$(".tlb", el.tl).forEach(bt => bt.addEventListener("click", () => { stop(); goto(+bt.dataset.k); }));
-    const nomStruct = cfg.kind === 2 ? "File après" : cfg.kind === 3 ? "Pile après" : "Appels après";
-    el.tbody.innerHTML = `<table class="fill-table"><thead><tr><th>#</th><th>Action</th><th>${nomStruct}</th><th>Affichés après</th></tr></thead><tbody>
-      ${steps.map((s,k)=>`<tr data-k="${k}"><td>${k+1}</td><td>${ICONES[s.t]||"•"} ${esc(s.note.replace(/^Lignes? [0-9-]+ : /,""))}</td><td class="mono">${(structArray(s)||[]).join(" ")||"—"}</td><td class="mono">${(s.out||[]).join(" ")||"—"}</td></tr>`).join("")}
-    </tbody></table>`;
-    $$("tr[data-k]", el.tbody).forEach(tr => tr.addEventListener("click", () => { stop(); goto(+tr.dataset.k); }));
-    el.final.innerHTML = `<b>🏁 Ordres finaux (corrigé officiel) :</b>
+  function finalHTML(){
+    if(!isCG(cur)){
+      return `<b>🏁 Ordres finaux (corrigé officiel) :</b>
       <div class="finrow"><span>Récursif — parcours_1(G, b)</span><code>${sortieDe(STEPS[0]).join(" · ")}</code></div>
-      <div class="finrow"><span>File — parcours_2(${cfg.graph==="G"?"G, b":"L, a"})</span><code>${(cfg.graph==="G" ? sortieDe(STEPS[2]) : sortieDe(STEPS[4])).join(" · ")}</code></div>
-      <div class="finrow"><span>Pile — parcours_3(${cfg.graph==="G"?"G, b":"L, d"})</span><code>${(cfg.graph==="G" ? sortieDe(STEPS[3]) : sortieDe(STEPS[5])).join(" · ")}</code></div>
+      <div class="finrow"><span>File — parcours_2(${PARCOURS_CFG[cur].graph==="G"?"G, b":"L, a"})</span><code>${(PARCOURS_CFG[cur].graph==="G" ? sortieDe(STEPS[2]) : sortieDe(STEPS[4])).join(" · ")}</code></div>
+      <div class="finrow"><span>Pile — parcours_3(${PARCOURS_CFG[cur].graph==="G"?"G, b":"L, d"})</span><code>${(PARCOURS_CFG[cur].graph==="G" ? sortieDe(STEPS[3]) : sortieDe(STEPS[5])).join(" · ")}</code></div>
       <p class="mu">Compare : le récursif descend à fond, la pile ressort les voisins inversés, la file explore couche par couche — trois ordres différents pour le même graphe.</p>`;
+    }
+    const d = CG.model.depart;
+    if(!d || !stepsFor(cur).length){
+      return `<b>🏁 À toi de jouer :</b><p class="mu">Ajoute des sommets (clic sur le fond), relie-les (clic sur un sommet puis un autre), choisis le <b>départ</b> et l'<b>algorithme</b> 🌊 / 🪜 / 🗂️, puis avance avec « Suivant ⏭ ».</p>`;
+    }
+    const adj = cgAdj(CG.model);
+    const rows = [[1,"Récursif (parcours_1)"],[2,"Largeur — file (parcours_2)"],[3,"Profondeur — pile (parcours_3)"]].map(([k,t]) =>
+      `<div class="finrow"><span>${t} — départ ${d}</span><code>${sortieDe(traceParcours(k, adj, d)).join(" · ")}</code></div>`).join("");
+    return `<b>🏁 Mon graphe — les trois algorithmes comparés depuis ${d} :</b>${rows}<p class="mu">Change d'algorithme avec les boutons 🌊 🪜 🗂️ et compare : sur ton propre graphe, les trois ordres diffèrent !</p>`;
+  }
+  function rebuild(){
+    const gname = isCG(cur) ? "CG" : PARCOURS_CFG[cur].graph;
+    graphs.G.wrap.hidden = gname !== "G";
+    graphs.L.wrap.hidden = gname !== "L";
+    cgWrap.hidden = gname !== "CG";
+    el.ebar.hidden = !isCG(cur);
+    el.echips.hidden = !isCG(cur);
+    const kind = kindOf(cur), steps = stepsFor(cur);
+    el.codep.innerHTML = PSEUDO[kind].map(([l,txt]) => `<div class="cl" data-l="${l}"><span class="cnum">${l.slice(1)}</span><code>${esc(txt)}</code></div>`).join("");
+    el.tl.innerHTML = steps.length ? steps.map((s,k) => `<button class="tlb" data-k="${k}" title="${esc(s.note)}">${k+1}</button>`).join("")
+      : `<p class="mu">Ajoute des sommets (clic sur le fond) et choisis un départ pour lancer la simulation.</p>`;
+    $$(".tlb", el.tl).forEach(bt => bt.addEventListener("click", () => { stop(); goto(+bt.dataset.k); }));
+    const nomStruct = kind === 2 ? "File après" : kind === 3 ? "Pile après" : "Appels après";
+    el.tbody.innerHTML = steps.length ? `<table class="fill-table"><thead><tr><th>#</th><th>Action</th><th>${nomStruct}</th><th>Affichés après</th></tr></thead><tbody>
+      ${steps.map((s,k)=>`<tr data-k="${k}"><td>${k+1}</td><td>${ICONES[s.t]||"•"} ${esc(s.note.replace(/^Lignes? [0-9-]+ : /,""))}</td><td class="mono">${(structArray(s)||[]).join(" ")||"—"}</td><td class="mono">${(s.out||[]).join(" ")||"—"}</td></tr>`).join("")}
+    </tbody></table>` : `<p class="mu">Le tableau de suivi apparaîtra dès que le graphe aura un sommet de départ.</p>`;
+    $$("tr[data-k]", el.tbody).forEach(tr => tr.addEventListener("click", () => { stop(); goto(+tr.dataset.k); }));
+    el.final.innerHTML = finalHTML();
   }
   function paint(){
-    const steps = STEPS[cur];
-    if(i < 0) return;
-    paintStep(graphs[PARCOURS_CFG[cur].graph].api, el, steps, i, PARCOURS_CFG[cur].kind, i > 0 ? steps[i-1] : null);
-    el.stepn.textContent = `Étape ${i+1} / ${steps.length} — ${PARCOURS_CFG[cur].label}`;
+    const steps = stepsFor(cur);
+    if(i < 0 || !steps.length || !apiFor(cur)) return;
+    paintStep(apiFor(cur), el, steps, i, kindOf(cur), i > 0 ? steps[i-1] : null);
+    el.stepn.textContent = `Étape ${i+1} / ${steps.length} — ${labelOf(cur)}`;
     el.prev.disabled = i <= 0;
     $$(".tlb", el.tl).forEach(bt => bt.classList.toggle("cur", +bt.dataset.k === i));
     $$("tr[data-k]", el.tbody).forEach(tr => tr.classList.toggle("cur", +tr.dataset.k === i));
   }
   function goto(k){ i = k; paint(); }
   function step(){
-    const steps = STEPS[cur];
+    const steps = stepsFor(cur);
     if(i >= steps.length-1){ stop(); return; }
     i++; paint();
     if(playing){
@@ -1023,15 +1296,20 @@ function mountSimulateur(holder){
   }
   function play(){
     if(playing){ stop(); return; }
-    if(i >= STEPS[cur].length-1) i = -1;
+    if(!stepsFor(cur).length){ toast("Ajoute au moins un sommet de départ à ton graphe !"); return; }
+    if(i >= stepsFor(cur).length-1) i = -1;
     playing = true; el.play.textContent = "⏸ Pause";
     step();
   }
   function reset(){
     stop(); i = -1;
-    const api = graphs[PARCOURS_CFG[cur].graph].api;
-    nodeState(api, [], null);
-    api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
+    const api = apiFor(cur);
+    if(api){
+      nodeState(api, [], null);
+      api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
+    }
+    selNode = null; delMode = false;
+    el.edel.textContent = "🗑 Supprimer les sommets : OFF"; el.edel.classList.remove("on");
     el.narr.textContent = "Avance avec « Suivant ⏭ » ou lance l'animation : chaque étape surligne la ligne de code exécutée.";
     el.out.innerHTML = ""; el.visrow.innerHTML = ""; el.vars.innerHTML = "";
     el.struct.innerHTML = ""; el.stepn.textContent = ""; el.prev.disabled = true;
@@ -1040,7 +1318,9 @@ function mountSimulateur(holder){
     $$(".cl", el.codep).forEach(l => l.classList.remove("cur"));
   }
   function open(idx, scroll, autoplay){
-    cur = idx; el.sel.value = String(idx);
+    cur = Math.max(0, Math.min(idx, NFIX));
+    el.sel.value = String(cur);
+    if(isCG(cur)) renderCG();
     rebuild(); reset();
     if(scroll) sec.scrollIntoView({ behavior:"smooth", block:"start" });
     if(autoplay) play();
@@ -1051,6 +1331,8 @@ function mountSimulateur(holder){
   el.play.addEventListener("click", play);
   el.reset.addEventListener("click", reset);
   el.speed.addEventListener("change", () => { if(playing){ clearTimeout(timer); timer = setTimeout(() => { if(playing) step(); }, delay()); } });
+  renderCG();
+  refreshSel();
   rebuild(); reset();
   return { open };
 }

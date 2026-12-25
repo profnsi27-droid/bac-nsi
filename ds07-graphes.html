@@ -339,6 +339,18 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .finrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .finrow span{font-weight:700;font-size:.85rem;min-width:200px;color:var(--mu)}
 .finrow code{font-weight:800;color:var(--ink)}
+/* éditeur du graphe personnalisé (« Mon graphe ») */
+.edbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--soft);border:1px dashed var(--ac2);border-radius:14px;padding:10px 12px;margin:8px 0 4px}
+.edbar[hidden]{display:none}
+.edhint{font-size:.84rem;color:var(--mu);flex:1 1 260px;min-width:220px}
+.edhint b{color:var(--ink)}
+.edkind{display:inline-flex;gap:6px;flex-wrap:wrap}
+.edkind .sec2.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.ghost.on{border-color:var(--bad);color:var(--bad);font-weight:800}
+.edchips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px;align-items:center}
+.edchips[hidden]{display:none}
+.edorient{display:inline-flex;gap:6px;align-items:center;font-weight:700}
+.sim .e{cursor:pointer}
 
 /* ---------- ordre HTTPS / cartes ---------- */
 .cards{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}

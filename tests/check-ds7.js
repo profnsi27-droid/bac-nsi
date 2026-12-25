@@ -258,5 +258,42 @@ if(fs.existsSync(GZIP)){
   }
 }
 
+console.log("— Graphe personnalisé (option « Mon graphe » du simulateur) —");
+const canonAdj = a => Object.keys(a).sort().map(k => k+":"+a[k].join(",")).join(" | ");
+check("le dessin de G reproduit exactement ADJ.G (10 arcs du sujet)",
+  canonAdj(D.cgAdj(D.cgModelFromSpec("G"))) === canonAdj(D.ADJ.G));
+check("le dessin de L reproduit exactement ADJ.L (11 arêtes du sujet)",
+  canonAdj(D.cgAdj(D.cgModelFromSpec("L"))) === canonAdj(D.ADJ.L));
+check("ADJ.L symétrique (graphe non orienté)", (() => {
+  const A = D.ADJ.L;
+  return Object.keys(A).every(x => A[x].every(y => A[y].includes(x)));
+})());
+check("cgAdj orienté : successeurs triés, sans miroir", (() => {
+  const m = D.cgModelFrom([{id:"a"},{id:"b"},{id:"c"}],[{a:"a",b:"b"},{a:"b",b:"c"}], true, "a");
+  const a = D.cgAdj(m);
+  return JSON.stringify(a) === JSON.stringify({ a:["b"], b:["c"], c:[] });
+})());
+check("cgAdj non orienté : arêtes miroir + tri alphabétique", (() => {
+  const m = D.cgModelFrom([{id:"a"},{id:"b"},{id:"c"}],[{a:"c",b:"a"}], false, "a");
+  const a = D.cgAdj(m);
+  return JSON.stringify(a) === JSON.stringify({ a:["c"], b:[], c:["a"] });
+})());
+check("cgNextName : première lettre libre", D.cgNextName({ nodes:[{id:"a"},{id:"b"},{id:"d"}] }) === "c");
+check("cgEdgeKey : orienté vs non orienté",
+  D.cgEdgeKey({a:"b",b:"a"}, true) === "b>a" && D.cgEdgeKey({a:"b",b:"a"}, false) === "ab");
+check("cycle a-b-c-d fait main : récursif abcd / file abdc / pile adcb", (() => {
+  const m = D.cgModelFrom([{id:"a"},{id:"b"},{id:"c"},{id:"d"}],
+    [{a:"a",b:"b"},{a:"b",b:"c"},{a:"c",b:"d"},{a:"d",b:"a"}], false, "a");
+  const adj = D.cgAdj(m);
+  return D.sortieDe(D.traceParcours(1, adj, "a")).join("") === "abcd"
+      && D.sortieDe(D.traceParcours(2, adj, "a")).join("") === "abdc"
+      && D.sortieDe(D.traceParcours(3, adj, "a")).join("") === "adcb";
+})());
+check("graphe à un sommet isolé : trace de 3 étapes (init + affiche + fin)", (() => {
+  const m = D.cgModelFrom([{id:"x"}], [], false, "x");
+  const st = D.traceParcours(2, D.cgAdj(m), "x");
+  return st.length === 3 && D.sortieDe(st).join("") === "x"; /* init + affiche + fin */
+})());
+
 console.log(`\nRésultat : ${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
