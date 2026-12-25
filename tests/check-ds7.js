@@ -128,6 +128,15 @@ const tot = Object.values(D.PTS).reduce((a,b)=>a+b,0);
 check(`le barème vaut exactement 20 points (ici ${Math.round(tot*1000)/1000})`, Math.abs(tot-20) < 1e-9);
 check("25 questions notables", D.NB_QUESTIONS === 25);
 
+console.log("— Régressions de rendu —");
+const pageSrc = fs.readFileSync(path.join(root, "ds07-graphes.html"), "utf8");
+const jsSrc2 = fs.readFileSync(path.join(root, "ds07-graphes.js"), "utf8");
+check("la grille de matrice définit ses colonnes (bug d'empilement 1c/3 corrigé)",
+  pageSrc.includes("grid-template-columns:auto repeat(6,auto)") && jsSrc2.includes("gridTemplateColumns"));
+check("états persistants good/bad des cases après correction", jsSrc2.includes('b.classList.add(okCell ? "good" : "bad")'));
+check("balayage diagonal de la matrice à la correction", jsSrc2.includes("(i+j)*35"));
+check("focus clavier visible (accessibilité)", pageSrc.includes(":focus-visible"));
+
 console.log("— Dossier téléchargeable —");
 const ZIP = path.join(root, "ds07-graphes-dossier.zip");
 check("le zip est présent", fs.existsSync(ZIP));

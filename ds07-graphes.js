@@ -569,6 +569,14 @@ function gradeAndPaint(qid, via){
     if(res.klass==="ko"){ const b = $(".q-b", q); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
     (PAINTERS[qid] || (()=>{}))(res);
   }
+  /* récompense : un exercice à 80 % ou plus fait tomber quelques confettis */
+  const ex = EXO_DE[qid];
+  if(ex){
+    const [somme, plafond] = Object.keys(S.score).reduce((acc,q) => {
+      if(EXO_DE[q] === ex){ acc[0] += S.score[q].pts; acc[1] += S.score[q].max; } return acc;
+    }, [0,0]);
+    if(plafond && somme/plafond >= .8) confetti(45);
+  }
   updateTotals(); save();
   return res;
 }
@@ -594,10 +602,10 @@ function updateTotals(){
 const TOTALS = {1:6, 2:6, 3:4, 4:4};
 
 /* ---------------- confettis & toast ---------------- */
-function confetti(){
+function confetti(n=120){
   const c = $("#confetti"); c.innerHTML = "";
   const cols = ["#4f46e5","#7c3aed","#059669","#f59e0b","#ec4899","#0ea5e9"];
-  for(let i=0;i<120;i++){
+  for(let i=0;i<n;i++){
     const p = document.createElement("i");
     p.style.left = Math.random()*100 + "vw";
     p.style.background = cols[i%cols.length];
@@ -619,11 +627,14 @@ function mountMatrix(container, qid, exp, note){
   const key = qid;
   if(!S.rep[key] || !S.rep[key].m) S.rep[key] = { m: Array.from({length:6},()=>Array(6).fill(0)) };
   const g = html(`<div class="mat" role="group" aria-label="matrice d'adjacence"></div>`);
+  /* la grille a 1 colonne d'en-têtes + 1 colonne par sommet : défini ici
+     pour rester correct quel que soit le nombre de sommets */
+  g.style.gridTemplateColumns = "auto repeat(" + ORD6.length + ",auto)";
   const corner = html(`<div class="h"></div>`); g.appendChild(corner);
-  for(const c of ORD6){ const h = html(`<div class="h">${c}</div>`); g.appendChild(h); }
+  for(const c of ORD6){ const h = html(`<div class="h hc">${c}</div>`); g.appendChild(h); }
   const cellBtns = [];
   ORD6.forEach((rl, i) => {
-    const rh = html(`<div class="h">${rl}</div>`); g.appendChild(rh);
+    const rh = html(`<div class="h hc">${rl}</div>`); g.appendChild(rh);
     ORD6.forEach((cl, j) => {
       const b = document.createElement("button");
       b.type = "button"; b.dataset.i = i; b.dataset.j = j;
@@ -635,6 +646,13 @@ function mountMatrix(container, qid, exp, note){
         m[i][j] = m[i][j] ? 0 : 1;
         b.classList.toggle("on", !!m[i][j]);
         b.textContent = m[i][j] ? "1" : "0";
+        b.classList.remove("pop","good","bad"); void b.offsetWidth; b.classList.add("pop");
+        const r = document.createElement("span");
+        r.className = "rip";
+        r.style.width = r.style.height = b.offsetWidth + "px";
+        r.style.left = "0"; r.style.top = "0";
+        b.appendChild(r);
+        setTimeout(() => r.remove(), 600);
         save();
       });
       g.appendChild(b); cellBtns.push(b);
@@ -647,12 +665,20 @@ function mountMatrix(container, qid, exp, note){
     const b = cellBtns[i*6+j];
     b.classList.toggle("on", !!v); b.textContent = v ? "1" : "0";
   }));
-  PAINTERS[qid] = (res) => {
+  /* correction : état persistant vert/rouge par case + balayage diagonal
+     (la case (i,j) s'allume avec un délai proportionnel à i+j) */
+  PAINTERS[qid] = () => {
     const m = S.rep[key].m;
     cellBtns.forEach(b => {
       const i = +b.dataset.i, j = +b.dataset.j;
-      b.classList.remove("flash-ok","flash-ko"); void b.offsetWidth;
-      if(i!==j) b.classList.add(m[i][j]===exp[i][j] ? "flash-ok" : "flash-ko");
+      if(i===j) return;
+      const okCell = m[i][j] === exp[i][j];
+      b.classList.remove("flash-ok","flash-ko","good","bad"); void b.offsetWidth;
+      b.classList.add(okCell ? "good" : "bad");
+      setTimeout(() => {
+        b.classList.add(okCell ? "flash-ok" : "flash-ko");
+        setTimeout(() => b.classList.remove("flash-ok","flash-ko"), 950);
+      }, (i+j)*35);
     });
   };
 }
