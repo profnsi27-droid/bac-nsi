@@ -158,6 +158,18 @@ check("pile verticale et file horizontale rendues (classes stk/que/qcell)",
 check("comparateur récursif ↔ boucle présent avec divergence et bilan",
   jsSrc2.includes("mountCompare") && jsSrc2.includes("Divergence") && jsSrc2.includes("pile d’appels") && pageSrc.includes(".cmp-grid{display:grid"));
 check("le comparateur est monté dans l'exercice 1", jsSrc2.includes("mountCompare(cmpHolder)"));
+/* — simulateur à sélecteur — */
+check("simulateur : sélecteur des 6 parcours numérotés",
+  jsSrc2.includes('id="simSel"') && (jsSrc2.match(/simSel/g)||[]).length >= 2);
+check("simulateur : légende (non visité / en cours / affiché / dans la structure)",
+  pageSrc.includes(".lgdot.cur") && pageSrc.includes(".lgdot.pend") && jsSrc2.includes("Dans la structure"));
+check("simulateur : frise d'étapes cliquable + tableau de suivi",
+  jsSrc2.includes('class="tlb"') && jsSrc2.includes("Tableau de suivi") && jsSrc2.includes("Affichés après"));
+check("simulateur : ordres finaux du corrigé affichés", jsSrc2.includes("Ordres finaux (corrigé officiel)"));
+check("bouton 🔬 Simulateur sur chaque question de parcours + ouverture automatique",
+  jsSrc2.includes("🔬 Simulateur") && jsSrc2.includes("openSim(idx, false, true)"));
+check("couleurs de légende sur les sommets (vert affiché, jaune en attente, rouge en cours)",
+  pageSrc.includes(".nd.pend circle") && pageSrc.includes(".nd.vis circle") && pageSrc.includes(".nd.cur circle") && jsSrc2.includes("nodeStateSim"));
 
 console.log("— Dossier téléchargeable —");
 const ZIP = path.join(root, "ds07-graphes-dossier.zip");
