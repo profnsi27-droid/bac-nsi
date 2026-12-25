@@ -262,6 +262,50 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .pout{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .pout .chip.done{background:var(--ok);border-color:var(--ok);color:#fff}
 
+/* ---- lecteur : code ligne par ligne + structures ---- */
+.pgrid{display:grid;grid-template-columns:minmax(230px,280px) 1fr;gap:12px;align-items:start}
+@media(max-width:720px){.pgrid{grid-template-columns:1fr}}
+.pright{min-width:0}
+.codep{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:.82rem;max-height:300px;overflow:auto;position:sticky;top:64px}
+.codep .cl{display:flex;gap:8px;padding:3px 7px;border-radius:7px;white-space:pre;color:var(--mu);border-left:3px solid transparent;transition:background .25s,border-color .25s,color .25s}
+.codep .cl .cnum{width:16px;flex:none;text-align:right;color:var(--mu);opacity:.55;font-size:.72rem;line-height:1.7}
+.codep .cl code{font-family:inherit}
+.codep .cl.cur{background:var(--acsoft);border-left-color:var(--ac2);color:var(--ink);font-weight:700}
+.vars{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;min-height:26px}
+.vchip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700;font-family:ui-monospace,monospace;animation:chipIn .25s ease both}
+.vchip b{color:var(--ac)}
+.structwrap{margin-top:9px}
+.zlabel{display:block;font-size:.74rem;font-weight:900;letter-spacing:.8px;color:var(--ac2);text-transform:uppercase}
+.zrappel{display:block;font-size:.75rem;color:var(--mu);margin-bottom:6px}
+.stk{display:flex;flex-direction:column;gap:4px;align-items:stretch;background:var(--card);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;min-height:52px;max-width:230px;position:relative}
+.stk::after{content:"← sommet";position:absolute;right:10px;top:8px;font-size:.7rem;color:var(--mu);font-weight:800}
+.scell{background:var(--acsoft);border:1.5px solid var(--line);border-radius:9px;padding:4px 16px;font-weight:900;font-size:.95rem;min-width:44px;text-align:center;animation:chipIn .3s ease both}
+.scell.head{background:var(--ac);border-color:var(--ac);color:#fff;box-shadow:0 4px 10px -4px var(--ac)}
+.scell.new{animation:cellDrop .38s cubic-bezier(.3,1.5,.4,1) both}
+@keyframes cellDrop{from{opacity:0;transform:translateY(-16px) scale(.8)}}
+.que{display:flex;gap:4px;align-items:center;background:var(--card);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;min-height:52px;flex-wrap:wrap;position:relative}
+.que::after{content:"← sortent ici";position:absolute;right:10px;bottom:6px;font-size:.7rem;color:var(--mu);font-weight:800}
+.qcell{background:var(--acsoft);border:1.5px solid var(--line);border-radius:9px;padding:4px 16px;font-weight:900;font-size:.95rem;min-width:44px;text-align:center;animation:chipIn .3s ease both}
+.qcell.head{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:0 4px 10px -4px var(--ok)}
+.headmark{font-size:.7rem;color:var(--mu);font-weight:800;margin-right:4px}
+.sbox.ok{background:color-mix(in srgb,var(--ok) 22%,var(--card));border-color:var(--ok);color:var(--ink)}
+.sbox.acc{background:var(--ac);border-color:var(--ac);color:#fff}
+.zrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+@media(max-width:640px){.zrow{grid-template-columns:1fr}}
+.zone{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:56px}
+.zl{display:block;font-size:.74rem;font-weight:900;letter-spacing:.6px;color:var(--mu);text-transform:uppercase;margin-bottom:5px}
+.cmp{border:2px solid var(--ac2);border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:16px 18px;margin:26px 0 8px}
+.cmp h3{margin:0 0 4px;font-size:1.05rem;color:var(--ac2)}
+.cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+@media(max-width:860px){.cmp-grid{grid-template-columns:1fr}}
+.cmp-side{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px}
+.cmp-side .ct{display:block;font-size:.85rem;color:var(--ac);margin-bottom:6px}
+.cmp-side .pout{margin-top:8px}
+.cmpctr{margin-top:10px}
+.cmp-note{min-height:22px;font-size:.88rem;font-weight:700;color:var(--warn);margin-top:8px}
+.synth{margin-top:10px;border:1px solid var(--okline);background:var(--okbg);border-radius:12px;padding:10px 14px;animation:chipIn .4s ease both}
+.synth .fill-table{background:var(--card)}
+
 /* ---------- ordre HTTPS / cartes ---------- */
 .cards{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .stcard{flex:1 1 190px;background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.86rem;cursor:pointer;transition:all .2s;position:relative}
