@@ -68,24 +68,33 @@ const PARCOURS_CFG = [
 /* Chaque étape porte un instantané complet (visités, pile/file, sortie)
    pour permettre un rendu animé pas à pas sans recalcul.            */
 
+/* Chaque étape porte, en plus de l'instantané complet :
+   - line  : la ligne du pseudo-code en cours d'exécution (L1…),
+   - vars  : les variables visibles à cet instant,
+   - calls : la pile des appels récursifs (parcours_1 uniquement). */
 function traceP1(adj, depart){                 /* DFS récursif : marque à l'entrée */
-  const vis = new Set(), out = [], steps = [];
+  const vis = new Set(), out = [], steps = [], calls = [];
   function rec(s){
-    vis.add(s); out.push(s);
-    steps.push({ t:"affiche", s, vis:[...vis], out:[...out],
-      note:`On entre dans parcours_1(${s}) : ${s} est ajouté à « visités », puis affiché.` });
+    vis.add(s); out.push(s); calls.push(s);
+    steps.push({ t:"affiche", s, vis:[...vis], out:[...out], calls:[...calls], line:"L2",
+      vars:{ s, "profondeur d'appels": calls.length },
+      note:`Ligne 2 : on entre dans parcours_1(${s}) → ${s} est ajouté à « visités » et affiché (ligne 3).` });
     for(const v of adj[s]){
       if(!vis.has(v)){
-        steps.push({ t:"descend", from:s, v, vis:[...vis], out:[...out],
-          note:`Voisin ${v} de ${s} : non visité → appel récursif parcours_1(${v}, visités).` });
+        steps.push({ t:"descend", from:s, v, vis:[...vis], out:[...out], calls:[...calls], line:"L6",
+          vars:{ s, v },
+          note:`Ligne 5 : ${v} n'est pas visité → ligne 6 : appel récursif parcours_1(${v}) — on DESCEND au plus profond avant de continuer.` });
         rec(v);
       } else {
-        steps.push({ t:"skip", from:s, v, vis:[...vis], out:[...out],
-          note:`Voisin ${v} de ${s} : déjà visité → on l’ignore.` });
+        steps.push({ t:"skip", from:s, v, vis:[...vis], out:[...out], calls:[...calls], line:"L5",
+          vars:{ s, v },
+          note:`Ligne 5 : ${v} est déjà dans visités → la condition est fausse, on ne redescend pas.` });
       }
     }
-    steps.push({ t:"retour", s, vis:[...vis], out:[...out],
-      note:`Tous les voisins de ${s} sont traités → l’appel récursif se termine et remonte.` });
+    calls.pop();
+    steps.push({ t:"retour", s, vis:[...vis], out:[...out], calls:[...calls], line:"L1",
+      vars:{ s },
+      note:`Tous les voisins de ${s} sont traités → l'appel parcours_1(${s}) se TERMINE et l'exécution REMONTE dans l'appel parent.` });
   }
   rec(depart);
   return steps;
@@ -93,54 +102,64 @@ function traceP1(adj, depart){                 /* DFS récursif : marque à l'en
 
 function traceP2(adj, depart){                 /* BFS : file, marque à l'enfilement */
   const file = [depart], dec = new Set([depart]), out = [], steps = [];
-  steps.push({ t:"init", s:depart, file:[...file], vis:[...dec], out:[...out],
-    note:`Initialisation : on enfile ${depart} et on le marque « découvert ».` });
+  steps.push({ t:"init", s:depart, file:[...file], vis:[...dec], out:[...out], line:"L1",
+    vars:{ s: depart },
+    note:`Ligne 1 : on enfile ${depart} et on le marque « découvert » dès l'enfilement.` });
   while(file.length){
     const s = file.shift(); out.push(s);
-    steps.push({ t:"affiche", s, file:[...file], vis:[...dec], out:[...out],
-      note:`On défile ${s} (tête de file) et on l’affiche.` });
+    steps.push({ t:"affiche", s, file:[...file], vis:[...dec], out:[...out], line:"L4",
+      vars:{ s },
+      note:`Lignes 3-4 : la tête de file ${s} est défilée puis affichée. Les voisins sont enfilés dans l'ordre alphabétique.` });
     for(const v of adj[s]){
       if(!dec.has(v)){
         dec.add(v); file.push(v);
-        steps.push({ t:"enfile", v, file:[...file], vis:[...dec], out:[...out],
-          note:`Voisin ${v} de ${s} : pas encore découvert → on le découvre et on l’enfile.` });
+        steps.push({ t:"enfile", v, file:[...file], vis:[...dec], out:[...out], line:"L7",
+          vars:{ s, v },
+          note:`Ligne 6 : ${v} pas encore découvert → ligne 7 : on le découvre et on l'enfile À DROITE de la file.` });
       } else {
-        steps.push({ t:"skip", from:s, v, file:[...file], vis:[...dec], out:[...out],
-          note:`Voisin ${v} de ${s} : déjà découvert → on ne l’enfile pas.` });
+        steps.push({ t:"skip", from:s, v, file:[...file], vis:[...dec], out:[...out], line:"L6",
+          vars:{ s, v },
+          note:`Ligne 6 : ${v} est déjà découvert → on ne l'enfile pas (une seule fois dans la file !).` });
       }
     }
   }
-  steps.push({ t:"fin", vis:[...dec], out:[...out],
-    note:"La file est vide : tous les sommets accessibles ont été affichés." });
+  steps.push({ t:"fin", vis:[...dec], out:[...out], line:"L2", vars:{},
+    note:"Ligne 2 : la file est vide → la boucle s'arrête, tous les sommets accessibles ont été affichés." });
   return steps;
 }
 
 function traceP3(adj, depart){                 /* DFS itératif : pile, marque au dépilement */
   const pile = [depart], vis = new Set(), out = [], steps = [];
-  steps.push({ t:"init", s:depart, pile:[...pile], vis:[...vis], out:[...out],
-    note:`Initialisation : on empile ${depart}.` });
+  steps.push({ t:"init", s:depart, pile:[...pile], vis:[...vis], out:[...out], line:"L1",
+    vars:{ s: depart },
+    note:`Ligne 1 : on empile ${depart} seul. La pile est au-dessus de la boucle.` });
   while(pile.length){
     const s = pile.pop();
     if(vis.has(s)){
-      steps.push({ t:"depileVu", s, pile:[...pile], vis:[...vis], out:[...out],
-        note:`On dépile ${s} : déjà visité → on ne fait rien.` });
+      steps.push({ t:"depileVu", s, pile:[...pile], vis:[...vis], out:[...out], line:"L4",
+        vars:{ s },
+        note:`Ligne 4 : on dépile ${s}… mais il est DÉJÀ visité → on ne fait rien (le code empile parfois un doublon).` });
       continue;
     }
     vis.add(s); out.push(s);
-    steps.push({ t:"affiche", s, pile:[...pile], vis:[...vis], out:[...out],
-      note:`On dépile ${s} : pas encore visité → on l’affiche et on le marque visité.` });
+    steps.push({ t:"affiche", s, pile:[...pile], vis:[...vis], out:[...out], line:"L5",
+      vars:{ s },
+      note:`Ligne 5 : ${s} sort de la pile : pas encore visité → on l'affiche et on le marque MAINTENANT (au dépilement !).` });
     for(const v of adj[s]){
       if(!vis.has(v)){
         pile.push(v);
-        steps.push({ t:"empile", v, pile:[...pile], vis:[...vis], out:[...out],
-          note:`Voisin ${v} de ${s} : non visité → on l’empile. Dernier empilé = premier dépilé !` });
+        steps.push({ t:"empile", v, pile:[...pile], vis:[...vis], out:[...out], line:"L7",
+          vars:{ s, v },
+          note:`Ligne 7 : ${v} non visité → on l'empile AU SOMMET. Comme la boucle ne marque pas tout de suite, les voisins ressortiront en ordre INVERSE.` });
       } else {
-        steps.push({ t:"skip", from:s, v, pile:[...pile], vis:[...vis], out:[...out],
-          note:`Voisin ${v} de ${s} : déjà visité → on ne l’empile pas.` });
+        steps.push({ t:"skip", from:s, v, pile:[...pile], vis:[...vis], out:[...out], line:"L7",
+          vars:{ s, v },
+          note:`Ligne 7 : ${v} déjà visité → on ne l'empile pas.` });
       }
     }
   }
-  steps.push({ t:"fin", vis:[...vis], out:[...out], note:"La pile est vide : parcours terminé." });
+  steps.push({ t:"fin", vis:[...vis], out:[...out], line:"L2", vars:{},
+    note:"Ligne 2 : la pile est vide → parcours terminé." });
   return steps;
 }
 
@@ -743,44 +762,103 @@ function mountEdges(container){
 
 /* ---------------- lecteur d'animation d'un parcours ---------------- */
 const ICONES = { affiche:"🔊", descend:"↘️", skip:"✋", enfile:"➡️", empile:"⬆️", depileVu:"♻️", retour:"↩️", init:"▶️", fin:"🏁" };
+
+/* pseudo-code affiché ligne par ligne (identifiants L… = st.line des traces) */
+const PSEUDO = {
+  1: [ ["L1","parcours_1(G, s, visités) :"],
+       ["L2","  ajouter s à visités"],
+       ["L3","  afficher_sommet(s)"],
+       ["L4","  pour v dans voisins(s) :"],
+       ["L5","    si v n'est pas dans visités :"],
+       ["L6","      parcours_1(G, v, visités)"] ],
+  2: [ ["L1","f = file_vide() ; enfiler(f, s) ; découverts = {s}"],
+       ["L2","tant que f n'est pas vide :"],
+       ["L3","  s = défiler(f)"],
+       ["L4","  afficher_sommet(s)"],
+       ["L5","  pour v dans voisins(s) :"],
+       ["L6","    si v n'est pas dans découverts :"],
+       ["L7","      ajouter v à découverts ; enfiler(f, v)"] ],
+  3: [ ["L1","p = pile_vide() ; empiler(p, s) ; visités = {}"],
+       ["L2","tant que p n'est pas vide :"],
+       ["L3","  s = depiler(p)"],
+       ["L4","  si s n'est pas déjà visité :"],
+       ["L5","    afficher_sommet(s) ; ajouter s à visités"],
+       ["L6","    pour v dans voisins(s) :"],
+       ["L7","      si v n'est pas dans visités : empiler(p, v)"] ],
+};
+const STRUCT_LIB = {
+  1: { titre:"PILE DES APPELS (récursivité)", rappel:"l’appel le plus récent est au sommet — c’est lui qui continue" },
+  2: { titre:"FILE (FIFO)", rappel:"le premier enfilé sort en premier — exploration couche par couche" },
+  3: { titre:"PILE (LIFO)", rappel:"le dernier empilé sort en premier — les voisins ressortent inversés" },
+};
+const structArray = (st) => st.calls !== undefined ? st.calls : st.pile !== undefined ? st.pile : st.file !== undefined ? st.file : null;
+
+/* dessine une étape : ligne de code surlignée, variables en direct,
+   structure (pile verticale / file horizontale), zones « visités »
+   (acc = marqué mais pas encore affiché) et « affichés » (le résultat) */
+function paintStep(api, ui, steps, i, kind, prev){
+  const st = steps[i];
+  nodeState(api, st.vis || [], st.s || st.v || null);
+  ui.narr.innerHTML = `<span class="ic">${ICONES[st.t]||"•"}</span><span>${st.note}</span>`;
+  if(ui.stepn) ui.stepn.textContent = `étape ${i+1} / ${steps.length}`;
+  /* ligne du pseudo-code en cours d'exécution */
+  if(ui.codep){
+    $$(".cl", ui.codep).forEach(l => l.classList.remove("cur"));
+    const cl = $(`.cl[data-l="${st.line||""}"]`, ui.codep);
+    if(cl){ cl.classList.add("cur"); if(ui.codep.scrollTo) ui.codep.scrollTo({ top: cl.offsetTop - 8, behavior:"smooth" }); }
+  }
+  /* variables en direct */
+  if(ui.vars){
+    ui.vars.innerHTML = "";
+    const ent = Object.entries(st.vars || {});
+    ent.forEach(([k,v]) => ui.vars.appendChild(html(`<span class="vchip"><b>${esc(k)}</b> = ${esc(v)}</span>`)));
+    if(!ent.length) ui.vars.appendChild(html(`<span class="mu">—</span>`));
+  }
+  /* structure : pile verticale, file horizontale, ou pile des appels */
+  const lib = STRUCT_LIB[kind] || { titre:"STRUCTURE", rappel:"" };
+  const arr = structArray(st);
+  const prevArr = prev ? structArray(prev) : null;
+  const isFile = arr !== null && st.pile === undefined && st.calls === undefined;
+  const wrap = html(`<div class="structwrap"><b class="zlabel">${lib.titre}</b><small class="zrappel">${lib.rappel}</small></div>`);
+  const box = html(`<div class="${isFile ? "que" : "stk"}"></div>`);
+  if(isFile) box.appendChild(html(`<span class="headmark">tête →</span>`));
+  const list = isFile ? arr : (arr || []).slice().reverse();
+  list.forEach((x, k) => {
+    const isNew = isFile ? (prevArr && !prevArr.includes(x)) : (prevArr && k >= prevArr.length);
+    box.appendChild(html(`<span class="${isFile ? "qcell" : "scell"} ${k===0 ? "head" : ""} ${isNew ? "new" : ""}">${x}</span>`));
+  });
+  if(!list.length) box.appendChild(html(`<span class="mu">vide</span>`));
+  wrap.appendChild(box);
+  ui.struct.innerHTML = ""; ui.struct.appendChild(wrap);
+  /* visités / découverts : en violet = marqué mais PAS ENCORE affiché,
+     en vert = déjà affiché (la différence n'existe que pour la file !) */
+  if(ui.visrow){
+    ui.visrow.innerHTML = "";
+    const outSet = new Set(st.out || []);
+    (st.vis || []).forEach(x => ui.visrow.appendChild(
+      html(`<span class="sbox ${outSet.has(x) ? "ok" : "acc"}" title="${outSet.has(x) ? "affiché" : "marqué, pas encore affiché"}">${x}</span>`)));
+    if(!(st.vis||[]).length) ui.visrow.appendChild(html(`<span class="mu">∅</span>`));
+  }
+  /* affichés : le résultat pas à pas */
+  ui.out.innerHTML = "";
+  (st.out || []).forEach((x, k) => {
+    const last = k === (st.out.length-1);
+    ui.out.appendChild(html(`<span class="chip ${st.t==="affiche"&&last?"done":""}">${x}</span>`));
+    if(st.t==="affiche" && last) ui.out.appendChild(html(`<span class="mu">← affiché</span>`));
+  });
+  if(st.t === "fin"){
+    ui.out.appendChild(html(`<span class="chip ok">✔ ordre final : ${sortieDe(steps).join(" · ")}</span>`));
+    api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
+  }
+}
+
 function makePlayer(api, steps, kind, ui, opts={}){
   let i = -1, timer = null, playing = false;
-  const base = { 1:950, 2:900, 3:900 };
+  const base = { 1:1050, 2:1000, 3:1000 };
   let delay = base[kind];
   function stop(){ playing = false; clearTimeout(timer); timer = null; ui.btnPlay.textContent = "▶"; (opts.onStop||(()=>{}))(); }
   function paint(){
-    const st = steps[i];
-    nodeState(api, st.vis || [], st.s || st.v || null);
-    ui.narr.innerHTML = `<span class="ic">${ICONES[st.t]||"•"}</span><span>${st.note}</span>`;
-    ui.stepn.textContent = `étape ${i+1} / ${steps.length}`;
-    /* structure : pile / file */
-    ui.struct.innerHTML = "";
-    const arr = st.pile || st.file || null;
-    if(arr){
-      const b = html(`<div class="box"><b>${st.pile ? "PILE (sommet)" : "FILE (tête ←)"}</b></div>`);
-      const list = st.pile ? [...arr].reverse() : arr;   /* pile : sommet au-dessus */
-      list.forEach((x, k) => {
-        const top = st.pile ? k===0 : k===0;
-        b.appendChild(html(`<span class="sbox ${top?"top":""}">${x}</span>`));
-      });
-      if(!arr.length) b.appendChild(html(`<span class="mu">vide</span>`));
-      ui.struct.appendChild(b);
-    }
-    const bv = html(`<div class="box"><b>visités / découverts</b></div>`);
-    (st.vis || []).forEach(x => bv.appendChild(html(`<span class="sbox">${x}</span>`)));
-    if(!(st.vis||[]).length) bv.appendChild(html(`<span class="mu">∅</span>`));
-    ui.struct.appendChild(bv);
-    /* sortie */
-    ui.out.innerHTML = "";
-    (st.out || []).forEach((x, k) => {
-      const last = k === (st.out.length-1);
-      ui.out.appendChild(html(`<span class="chip ${st.t==="affiche"&&last?"done":""}">${x}</span>`));
-      if(st.t==="affiche" && last) ui.out.appendChild(html(`<span class="mu">← affiché</span>`));
-    });
-    if(st.t === "fin"){
-      ui.out.appendChild(html(`<span class="chip ok">✔ terminé</span>`));
-      api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
-    }
+    paintStep(api, ui, steps, i, kind, i > 0 ? steps[i-1] : null);
   }
   function schedule(d){ clearTimeout(timer); timer = setTimeout(() => { if(playing) step(); }, d); }
   function step(){
@@ -806,8 +884,11 @@ function makePlayer(api, steps, kind, ui, opts={}){
   function reset(){ stop(); i = -1;
     nodeState(api, [], null);
     api.edgeKeys.forEach(k => api.edges[k] && api.edges[k].classList.remove("hl"));
-    ui.narr.textContent = "Appuie sur ▶ ou ⏭ pour dérouler l’algorithme pas à pas.";
+    ui.narr.textContent = "Appuie sur ▶ ou ⏭ : chaque étape surligne la ligne de code exécutée et montre la pile ou la file.";
     ui.stepn.textContent = ""; ui.struct.innerHTML = ""; ui.out.innerHTML = "";
+    if(ui.visrow) ui.visrow.innerHTML = "";
+    if(ui.vars) ui.vars.innerHTML = "";
+    if(ui.codep) $$(".cl", ui.codep).forEach(l => l.classList.remove("cur"));
   }
   ui.btnPlay.addEventListener("click", play);
   ui.btnStep.addEventListener("click", () => { stop(); step(); });
@@ -850,20 +931,30 @@ function mountParcours(cfg, shell){
   right.appendChild(acts);
   right.appendChild(html(`<p class="pw-note">Réponse attendue : l’ordre d’affichage des sommets (${expected.length} sommets).</p>`));
   const player = html(`<div class="player" hidden>
-      <div class="narr"></div>
-      <div class="struct"></div>
-      <div class="pout"></div>
-      <div class="ctr">
-        <button class="sec2" data-p="reset">⏮</button>
-        <button class="btn" data-p="play">▶</button>
-        <button class="sec2" data-p="step">⏭</button>
-        <select aria-label="vitesse"><option value="1">normale</option><option value="2">lente</option><option value="3">rapide</option></select>
-        <span class="stepn"></span>
+      <div class="pgrid">
+        <div class="codep" aria-label="pseudo-code de l'algorithme">${PSEUDO[cfg.kind].map(([l,txt]) => `<div class="cl" data-l="${l}"><span class="cnum">${l.slice(1)}</span><code>${esc(txt)}</code></div>`).join("")}</div>
+        <div class="pright">
+          <div class="narr"></div>
+          <div class="vars"></div>
+          <div class="struct"></div>
+          <div class="zrow">
+            <div class="zone"><b class="zl">🔊 Affichés — le résultat</b><div class="pout" data-out></div></div>
+            <div class="zone"><b class="zl">🏷️ Visités / découverts</b><div class="pout" data-vis></div></div>
+          </div>
+          <div class="ctr">
+            <button class="sec2" data-p="reset">⏮</button>
+            <button class="btn" data-p="play">▶</button>
+            <button class="sec2" data-p="step">⏭</button>
+            <select aria-label="vitesse"><option value="1">normale</option><option value="2">lente</option><option value="3">rapide</option></select>
+            <span class="stepn"></span>
+          </div>
+        </div>
       </div>
     </div>`);
   right.appendChild(player);
   const ui = {
-    narr: $(".narr", player), struct: $(".struct", player), out: $(".pout", player),
+    narr: $(".narr", player), struct: $(".struct", player), out: $("[data-out]", player),
+    visrow: $("[data-vis]", player), vars: $(".vars", player), codep: $(".codep", player),
     stepn: $(".stepn", player), btnPlay: $('[data-p="play"]', player),
     btnStep: $('[data-p="step"]', player), btnReset: $('[data-p="reset"]', player),
     speedSel: $("select", player),
@@ -882,7 +973,7 @@ function mountParcours(cfg, shell){
   $('[data-a="undo"]', acts).addEventListener("click", () => { S.rep[qid].order.pop(); refreshOrder(); save(); });
   $('[data-a="clear"]', acts).addEventListener("click", () => { S.rep[qid].order = []; refreshOrder(); save(); });
   $('[data-a="check"]', acts).addEventListener("click", () => gradeAndPaint(qid));
-  $('[data-a="anim"]', acts).addEventListener("click", () => gradeAndPaint(qid));
+  $('[data-a="anim"]', acts).addEventListener("click", anim);
   PAINTERS[qid] = (res) => {
     if(res.klass === "ok" && res.via !== "all"){ setTimeout(anim, 500); }   /* récompense : la bonne réponse s'anime */
     else if(res.klass !== "ok" && res.info && res.info.exp){
@@ -896,6 +987,96 @@ function mountParcours(cfg, shell){
   refreshOrder();
 }
 
+/* ---------------- comparateur : récursif ↔ boucle avec pile ---------------- */
+/* Deux exécutions du même graphe (G depuis b) avancent côte à côte :
+   à gauche parcours_1 avec sa pile d'appels implicite, à droite parcours_3
+   avec sa pile explicite. La divergence des ordres devient visible. */
+function mountCompare(holder){
+  const steps1 = traceP1(ADJ.G, "b"), steps3 = traceP3(ADJ.G, "b");
+  const sec = html(`<div class="cmp">
+      <h3>⚖️ Récursif ↔ boucle : la même exploration, deux exécutions</h3>
+      <p class="mu">Les deux algorithmes parcourent <b>le même graphe G depuis b</b>. Avance pas à pas :
+      à gauche le récursif (sa <b>pile d'appels est implicite</b>, créée par les appels de fonctions),
+      à droite la boucle avec sa <b>pile explicite</b>. Regarde où leurs ordres divergent — et pourquoi.</p>
+      <div class="cmp-grid"></div>
+      <div class="ctr cmpctr">
+        <button class="ghost" data-c="reset">⏮</button>
+        <button class="btn" data-c="play">▶ Lancer les deux</button>
+        <button class="sec2" data-c="step">⏭ Pas à pas</button>
+        <span class="stepn"></span>
+      </div>
+      <div class="cmp-note"></div>
+      <div class="synth" hidden></div>
+    </div>`);
+  holder.appendChild(sec);
+  const grid = $(".cmp-grid", sec);
+  const sides = [1, 3].map(kind => {
+    const side = html(`<div class="cmp-side">
+        <b class="ct">${kind===1 ? "parcours_1 — RÉCURSIF" : "parcours_3 — BOUCLE + PILE"}</b>
+        <div class="gwrap"></div>
+        <div class="narr"></div>
+        <div class="vars"></div>
+        <div class="struct"></div>
+        <div class="pout"></div>
+      </div>`);
+    const api = drawGraph(SPECS.G);
+    $(".gwrap", side).appendChild(api.svg);
+    grid.appendChild(side);
+    return { api, ui: { narr: $(".narr", side), vars: $(".vars", side), struct: $(".struct", side), out: $(".pout", side) },
+             steps: kind===1 ? steps1 : steps3, kind };
+  });
+  const stepn = $(".stepn", sec), note = $(".cmp-note", sec), synth = $(".synth", sec);
+  const btnPlay = $('[data-c="play"]', sec);
+  let i1 = -1, i3 = -1, timer = null, playing = false;
+  const maxSteps = Math.max(steps1.length, steps3.length);
+  function stop2(){ playing = false; clearTimeout(timer); timer = null; btnPlay.textContent = "▶ Lancer les deux"; }
+  function done(){ return i1 >= sides[0].steps.length-1 && i3 >= sides[1].steps.length-1; }
+  function paintSynth(){
+    synth.hidden = false;
+    const o1 = sortieDe(steps1).join(" · "), o3 = sortieDe(steps3).join(" · ");
+    synth.innerHTML = `<b>🏁 Bilan — comprendre la différence</b>
+      <table class="fill-table"><thead><tr><th>Algorithme</th><th>Structure</th><th>Moment du marquage</th><th>Ordre affiché</th></tr></thead><tbody>
+      <tr><td><b>parcours_1</b> (récursif)</td><td>pile d’appels <i>implicite</i></td><td><b>à l’entrée</b> dans la fonction</td><td class="mono">${o1}</td></tr>
+      <tr><td><b>parcours_3</b> (boucle)</td><td>pile <i>explicite</i></td><td><b>au dépilement</b></td><td class="mono">${o3}</td></tr></tbody></table>
+      <p>Même ensemble de sommets visités, <b>ordres différents</b> : le récursif marque dès l’entrée et poursuit à fond (d avant f) ; la boucle empile les voisins dans l’ordre alphabétique, donc ils ressortent <b>inversés</b> (f avant d). Et parcours_2 (file) explore lui en <b>largeur</b> — c’est la question p3 !</p>`;
+  }
+  function stepAll(){
+    if(i1 < sides[0].steps.length-1) i1++;
+    if(i3 < sides[1].steps.length-1) i3++;
+    sides.forEach((s, k) => {
+      const i = k===0 ? i1 : i3;
+      paintStep(s.api, s.ui, s.steps, i, s.kind, i > 0 ? s.steps[i-1] : null);
+    });
+    stepn.textContent = `étape ${Math.max(i1+1, i3+1)} / ${maxSteps}`;
+    const o1 = i1 >= 0 ? sides[0].steps[i1].out : [], o3 = i3 >= 0 ? sides[1].steps[i3].out : [];
+    if(o1.length > 1 && o3.length > 1 && o1[1] !== o3[1]){
+      note.innerHTML = `⚡ <b>Divergence</b> : après le départ (${o1[0]}), le récursif descend vers <b>${o1[1]}</b> (marquage à l’entrée → on continue en profondeur) alors que la pile fait sortir <b>${o3[1]}</b> (dernier empilé = premier dépilé !).`;
+    } else if(done()){
+      note.innerHTML = `✅ Les deux parcours visitent <b>exactement les mêmes sommets</b>… mais dans un ordre différent.`;
+    } else note.innerHTML = "";
+    if(done()) paintSynth();
+  }
+  function resetAll(){
+    stop2(); i1 = i3 = -1; synth.hidden = true; note.innerHTML = ""; stepn.textContent = "";
+    sides.forEach(s => {
+      nodeState(s.api, [], null);
+      s.ui.narr.textContent = "En attente… appuie sur ⏭.";
+      s.ui.struct.innerHTML = ""; s.ui.out.innerHTML = ""; s.ui.vars.innerHTML = "";
+      s.api.edgeKeys.forEach(k => s.api.edges[k] && s.api.edges[k].classList.remove("hl"));
+    });
+  }
+  btnPlay.addEventListener("click", () => {
+    if(playing){ stop2(); return; }
+    if(done()) resetAll();
+    playing = true; btnPlay.textContent = "⏸";
+    stepAll();
+    clearTimeout(timer);
+    timer = setInterval(() => { if(done()){ stop2(); } else stepAll(); }, 1000);
+  });
+  $('[data-c="step"]', sec).addEventListener("click", () => { stop2(); stepAll(); });
+  $('[data-c="reset"]', sec).addEventListener("click", resetAll);
+  resetAll();
+}
 /* ---------------- animation : chemin sur le réseau ---------------- */
 function walkPath(api, chemin, ui){
   let i = 0, tot = 0;
@@ -1369,6 +1550,9 @@ function buildExo1(){
     b.appendChild(sh);
     mountParcours(cfg, sh);
   }
+  const cmpHolder = html(`<div></div>`);
+  b.appendChild(cmpHolder);
+  mountCompare(cmpHolder);
   b.appendChild(html(RETENIR_B));
   return sec;
 }

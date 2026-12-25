@@ -136,6 +136,28 @@ check("la grille de matrice définit ses colonnes (bug d'empilement 1c/3 corrig�
 check("états persistants good/bad des cases après correction", jsSrc2.includes('b.classList.add(okCell ? "good" : "bad")'));
 check("balayage diagonal de la matrice à la correction", jsSrc2.includes("(i+j)*35"));
 check("focus clavier visible (accessibilité)", pageSrc.includes(":focus-visible"));
+/* — animations : pseudo-code ligne par ligne, pile verticale / file horizontale — */
+for(const k of [1,2,3]){
+  const steps = k===1 ? D.traceP1(D.ADJ.G,"b") : k===2 ? D.traceP2(D.ADJ.G,"b") : D.traceP3(D.ADJ.G,"b");
+  check(`trace P${k} : chaque étape porte la ligne de code exécutée`, steps.every(s => /^L[0-9]$/.test(s.line||"")));
+  check(`trace P${k} : variables en direct présentes`, steps.every(s => typeof s.vars === "object"));
+  check(`trace P${k} : instantané complet conservé`, steps.every(s => Array.isArray(s.out) && Array.isArray(s.vis||[])));
+}
+check("trace P1 : pile des appels suivie (affiche pousse, retour dépille)", (() => {
+  const st = D.traceP1(D.ADJ.G, "b");
+  const affiche = st.find(x => x.t==="affiche");
+  const dernierRetour = [...st].reverse().find(x => x.t==="retour");
+  return affiche.calls.length === 1 && dernierRetour.calls.length === 0;
+})());
+check("pseudo-code défini pour les 3 parcours (6-7 lignes chacun)",
+  jsSrc2.includes("parcours_1(G, s, visités) :") && jsSrc2.includes("s = depiler(p)") && jsSrc2.includes("s = défiler(f)"));
+check("lecteur : panneau de code + variables + zones affichés/visités",
+  jsSrc2.includes('class="codep"') && jsSrc2.includes("data-vis") && jsSrc2.includes("Visités / découverts"));
+check("pile verticale et file horizontale rendues (classes stk/que/qcell)",
+  jsSrc2.includes('"stk"') && jsSrc2.includes('"que"') && pageSrc.includes(".stk{display:flex;flex-direction:column") && pageSrc.includes(".que{display:flex"));
+check("comparateur récursif ↔ boucle présent avec divergence et bilan",
+  jsSrc2.includes("mountCompare") && jsSrc2.includes("Divergence") && jsSrc2.includes("pile d’appels") && pageSrc.includes(".cmp-grid{display:grid"));
+check("le comparateur est monté dans l'exercice 1", jsSrc2.includes("mountCompare(cmpHolder)"));
 
 console.log("— Dossier téléchargeable —");
 const ZIP = path.join(root, "ds07-graphes-dossier.zip");
